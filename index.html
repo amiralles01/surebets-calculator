@@ -99,6 +99,23 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 .sel-hint{font-weight:400;color:var(--faint);font-size:11px;margin-left:4px}
 .sel-line{display:block!important;white-space:normal;font-size:11.5px;color:var(--muted,var(--faint));line-height:1.4;margin-top:2px}
 .sel-line b{color:var(--purple);font-weight:700}
+.sel-ck-list{display:flex!important;flex-direction:column;gap:4px;margin-top:5px;white-space:normal;max-width:560px}
+.sel-ck-h{font-size:10.5px;font-weight:650;letter-spacing:.02em;color:var(--faint);text-transform:uppercase}
+.sel-ck-h b.ok{color:var(--green)}.sel-ck-h b.ko{color:var(--red)}
+.sel-ck{display:flex;align-items:center;gap:8px;padding:4px 5px 4px 7px;border:1px solid var(--border);border-left:3px solid var(--border2,var(--border));border-radius:8px;background:var(--surface);font-size:12px;line-height:1.35;color:var(--text)}
+.sel-ck.won{border-left-color:var(--green);background:var(--gdim)}
+.sel-ck.lost{border-left-color:var(--red);background:var(--rdim)}
+.sel-ck-n{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;background:var(--pdim);color:var(--purple)}
+.sel-ck.won .sel-ck-n{background:var(--green);color:#fff}.sel-ck.lost .sel-ck-n{background:var(--red);color:#fff}
+.sel-ck-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.sel-ck-t i{font-style:normal;color:var(--faint);font-family:var(--mono);font-size:11.5px}
+.sel-ck-ar{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font-size:10px;font-weight:700;background:var(--pdim);color:var(--purple);white-space:nowrap}
+.sel-ck-b{flex:none;display:flex;gap:4px}
+.sck{width:30px;height:28px;border-radius:7px;border:1px solid var(--border2,var(--border));background:var(--surface);color:var(--faint);display:grid;place-items:center;cursor:pointer;padding:0;transition:all var(--t)}
+.sck svg{width:14px;height:14px}
+.sck.yes:hover{color:var(--green);border-color:var(--green)}.sck.no:hover{color:var(--red);border-color:var(--red)}
+.sck.yes.on{background:var(--green);border-color:var(--green);color:#fff}.sck.no.on{background:var(--red);border-color:var(--red);color:#fff}
+@media(max-width:820px){.sck{width:36px;height:34px}.sel-ck{font-size:12.5px}}
 #m-sels .nf-sel,.nf-sels.narrow .nf-sel{grid-template-columns:minmax(0,1fr) 84px 30px}
 #m-sels .nf-sel .sel-m,.nf-sels.narrow .nf-sel .sel-m{grid-column:1/-1}
 #m-sels .nf-sel+.nf-sel,.nf-sels.narrow .nf-sel+.nf-sel{border-top:1px dashed var(--border);padding-top:7px}
@@ -5153,8 +5170,28 @@ function selTxt(x){return [x&&x.ev,x&&x.name].map(v=>String(v||'').trim()).filte
 function selFilled(x){return !!x&&(String(x.ev||'').trim()!==''||String(x.name||'').trim()!==''||String(x.odd??'').trim()!=='');}
 // the total follows the selections only when every one you filled in has its odds; otherwise you type it
 function selsAutoOdd(sels){const f=(sels||[]).filter(selFilled);if(!f.length)return 0;const v=f.map(x=>parseFloat(x.odd));return v.every(o=>o>1)?+v.reduce((a,o)=>a*o,1).toFixed(3):0;}
-function selsSave(sels){return (sels||[]).filter(selFilled).map(x=>{const ev=String(x.ev||'').trim(),o={name:String(x.name||'').trim(),odd:parseFloat(x.odd)||null};return ev?{ev,...o}:o;});}
-function selsEdit(sels){return (sels||[]).map(x=>({ev:x.ev||'',name:x.name||'',odd:x.odd!=null&&x.odd!==''?String(x.odd):''}));}
+function selsSave(sels){return (sels||[]).filter(selFilled).map(x=>{const ev=String(x.ev||'').trim(),o={name:String(x.name||'').trim(),odd:parseFloat(x.odd)||null};selKeep(x,o);return ev?{ev,...o}:o;});}
+function selsEdit(sels){return (sels||[]).map(x=>selKeep(x,{ev:x.ev||'',name:x.name||'',odd:x.odd!=null&&x.odd!==''?String(x.odd):''}));}
+// a selection's own result on Pending (st 'won' | 'lost', none = still pending), its automatic mark (ar) and arNo stay when it's edited
+function selKeep(x,o){if(x&&(x.st==='won'||x.st==='lost'))o.st=x.st;if(x&&x.ar)o.ar=x.ar;if(x&&x.arNo)o.arNo=1;return o;}
+// the combi's mark follows its selections: one failed → Lost, all fulfilled → Won, otherwise not marked yet
+function selDerive(n){
+  const L=(n.selections||[]).filter(selFilled);if(!L.length)return;
+  const r=L.some(x=>x.st==='lost')?'lost':L.every(x=>x.st==='won')?'won':null;
+  if(r)n.pendMark=r;else delete n.pendMark;
+  delete n.autoRes;
+}
+// Pending: a combi's selections one under another, each one with its own ✓ (fulfilled) / ✗ (failed); none = still pending
+function selsCheck(n,cls){
+  if(n.status!=='pending')return selsLine(n,cls);
+  const L=(n.selections||[]).map((x,i)=>[x,i]).filter(([x])=>(x.ev||x.name||'').trim());if(!L.length)return '';
+  const ok=L.filter(([x])=>x.st==='won').length,ko=L.filter(([x])=>x.st==='lost').length;
+  const Y='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const N='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  return `<span class="${cls} sel-ck-list"><span class="sel-ck-h">Selections · <b class="ok">${ok} ✓</b>${ko?` <b class="ko">${ko} ✗</b>`:''}${L.length-ok-ko?` · ${L.length-ok-ko} pending`:''}</span>${L.map(([x,i],k)=>{const s=x.st;
+    const a=x.ar&&x.ar.st===s?`<span class="sel-ck-ar" title="Marked from the ${x.ar.live?'live':'final'} score${x.ar.stat?' ('+esc(x.ar.stat)+')':''} — check it">${x.ar.live?'Live':'Result'} ${esc(x.ar.score||'')}</span>`:'';
+    return `<span class="sel-ck ${s||'pend'}"><span class="sel-ck-n">${k+1}</span><span class="sel-ck-t">${esc(matchName(x.ev||'')&&matchName(x.ev||'')===matchName(n.event||'')&&x.name?x.name:selTxt(x))}${x.odd?` <i>@ ${fmt(x.odd)}</i>`:''}${a}</span><span class="sel-ck-b"><button type="button" class="sck no${s==='lost'?' on':''}" data-selck="${n.id}:${i}:lost" aria-pressed="${s==='lost'}" title="${s==='lost'?'Marked as failed — tap to unmark':'It failed'}">${N}</button><button type="button" class="sck yes${s==='won'?' on':''}" data-selck="${n.id}:${i}:won" aria-pressed="${s==='won'}" title="${s==='won'?'Marked as fulfilled — tap to unmark':'It was fulfilled'}">${Y}</button></span></span>`;}).join('')}</span>`;
+}
 // one row of selections (New bet: p='', Edit bet: p='m')
 function selRowHtml(x,i,p){
   const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
@@ -6060,7 +6097,7 @@ function renderNormals(filter=''){
     const isPending=n.status==='pending';
     const sLabel={pending:'Pending',won:'Won',lost:'Lost',anulada:'Void'}[n.status]||'';
     const sCls={pending:'sp',won:'sw',lost:'sl3',anulada:'sa'}[n.status]||'';
-    const oddStakeLine=n.odd?`<div class="ni2-note">Odds ${fmt(n.odd)} · Staked ${fmt(n.stake||0)} €${n.selections&&n.selections.length?' · '+n.selections.map(x=>esc(selTxt(x))+(x.odd?' @ '+fmt(x.odd):'')).join(' + '):''}</div>`:'';
+    const oddStakeLine=n.odd?`<div class="ni2-note">Odds ${fmt(n.odd)} · Staked ${fmt(n.stake||0)} €${n.selections&&n.selections.length?' · '+n.selections.map(x=>(x.st==='won'?'<b style="color:var(--green)">✓</b> ':x.st==='lost'?'<b style="color:var(--red)">✗</b> ':'')+esc(selTxt(x))+(x.odd?' @ '+fmt(x.odd):'')).join(' + '):''}</div>`:'';
     let pnlHtml;
     if(isPending){
       const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
@@ -6973,6 +7010,10 @@ function refundSync(n,ask){
   const r=n&&n.refund;if(!r)return;
   const lost=n.status==='lost'&&n.cashOut==null;
   if(!lost){delete r.yes;delete r.no;}
+  if(lost&&r.cond==='one'&&!r.yes&&!r.no){ // the selections you ticked answer it: exactly one failed and the rest fulfilled
+    const L=(n.selections||[]).filter(selFilled),ko=L.filter(x=>x.st==='lost').length;
+    if(ko>=2)r.no=1;else if(ko===1&&L.every(x=>x.st==='won'||x.st==='lost'))r.yes=1;
+  }
   if(lost&&r.cond==='one'&&!r.yes&&!r.no&&ask){
     if(confirm(`${n.event||'Bet'} · ${n.house||''}\nRefund promo: did only ONE selection fail?\n\nOK = yes, add ${fmt(rfAmt(n))} € ${rfKindTxt(r)}\nCancel = no, more than one failed`))r.yes=1;else r.no=1;
   }
@@ -7586,7 +7627,7 @@ function pendCompactHtml(kind,item,tw){
   const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
   return `<div class="pc-row nm${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
     ${pendTimeHtml(n,withDate,'nm')}
-    <div class="pc-ev"><span class="pc-ttl"><b>${esc(n.event)}</b> ${nmPill(n)}${promoTag(pr)}</span>${n.pick?`<span class="pc-mline">${mktChip(n.pick)}</span>`:''}${selsLine(n,'pc-mline')}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n,true)}<span class="pc-sub"><span class="pc-nmh${pr?' promo':''}"><mark>${esc(n.house||'No bookmaker')}</mark> @ <mark>${fmt(n.odd||0)}</mark></span> · ${fmt(n.stake||0)} €</span>${pendNoteLine('nm',n)}${flagTag('nm',n)}</div>
+    <div class="pc-ev"><span class="pc-ttl"><b>${esc(n.event)}</b> ${nmPill(n)}${promoTag(pr)}</span>${n.pick?`<span class="pc-mline">${mktChip(n.pick)}</span>`:''}${selsCheck(n,'pc-mline')}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n,true)}<span class="pc-sub"><span class="pc-nmh${pr?' promo':''}"><mark>${esc(n.house||'No bookmaker')}</mark> @ <mark>${fmt(n.odd||0)}</mark></span> · ${fmt(n.stake||0)} €</span>${pendNoteLine('nm',n)}${flagTag('nm',n)}</div>
     <span class="pc-profit ${n.pendMark==='lost'?'neg':'pos'}" title="If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €">${n.pendMark==='lost'?fmt(loss):'+'+fmt(win)} €</span>
     <div class="pc-legs pc-nm-btns">${pendMarkBtns(n,' pc-act')}${n.pendMark!=null?PEND_RESOLVE('nm',n.id):''}</div>
     <span class="pc-tail">${more}</span>
@@ -7641,7 +7682,7 @@ function pendBoardRow(kind,item,tw){
     p=n.pendMark==='lost'?loss:win;tip=`If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €`;
   }
   return `<div class="pb-row ${kind}${marked?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
-    <div class="pb-mk"><div class="pb-mk1">${mkt?`<span class="pb-mkt" style="--mk:${mktColor(mkt)}" title="${esc(mkt)}"><i></i>${esc(mkt)}</span>`:`<span class="pb-mkt none">${kind==='sb'?(item.mid?'Middle':'Surebet'):'Bet'}</span>`}${tags}${promoTag(pr)}</div>${kind==='nm'?selsLine(item,'pb-sels'):''}
+    <div class="pb-mk"><div class="pb-mk1">${mkt?`<span class="pb-mkt" style="--mk:${mktColor(mkt)}" title="${esc(mkt)}"><i></i>${esc(mkt)}</span>`:`<span class="pb-mkt none">${kind==='sb'?(item.mid?'Middle':'Surebet'):'Bet'}</span>`}${tags}${promoTag(pr)}</div>${kind==='nm'?selsCheck(item,'pb-sels'):''}
       <div class="pb-mk2"><span class="pb-stat" data-lv="${lk}" data-lvp="stat">${lvStatHtml(st&&st.stat)}</span>${lkChip(kind,item)}${arLine(item,true)}${pendNoteLine(kind,item)}${flagTag(kind,item)}</div></div>
     ${legs}
     <span class="pb-profit ${p>0.004?'pos':p<-0.004?'neg':'zero'}"${tip?` title="${tip}"`:''}>${p>0.004?'+':''}${fmt(p)} €</span>
@@ -7978,7 +8019,7 @@ function renderPendientesInner(){
     const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
     return`<div class="pend-item${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
       <div class="pend-left">
-        <div class="pend-ev">${esc(n.event)} ${nmPill(n)}${promoTag(pr)}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n)}</div>${n.pick?`<div class="sb-sub">${mktChip(n.pick)}</div>`:''}${selsLine(n,'sb-sub')}
+        <div class="pend-ev">${esc(n.event)} ${nmPill(n)}${promoTag(pr)}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n)}</div>${n.pick?`<div class="sb-sub">${mktChip(n.pick)}</div>`:''}${selsCheck(n,'sb-sub')}
         <div class="pend-meta">${pendHouseChip([n.house])}<span>${fmtWhen(n.date,n.time)}${n.resolveDate?' → '+fmtDate(n.resolveDate):''}</span><span class="pc-nmh${pr?' promo':''}">Odds <mark>${fmt(n.odd||0)}</mark></span><span>Staked: ${fmt(n.stake||0)} €</span></div>
         ${pendOpen.has('nm:'+n.id)?pendNoteEdit('nm',n):pendNoteLine('nm',n)}${flagTag('nm',n)}
       </div>
@@ -8251,6 +8292,16 @@ document.getElementById('pendList').addEventListener('click',e=>{
     pendUndoToast([[arr,item]],`${item.event||'Bet'} · ${pendMarkLabel(k,item)} — resolved`);
     pendResolveItem(k,item);
     save();updateBadges();refreshAfterPend();
+    return;
+  }
+  // a combi selection: ✓ / ✗, tap the same one again to unmark; the bet's mark follows (never resolved here)
+  const sck=e.target.closest('[data-selck]');
+  if(sck){
+    const [id,i,v]=sck.dataset.selck.split(':');const n=(D.normals||[]).find(x=>x.id===+id);const x=n&&n.status==='pending'&&(n.selections||[])[+i];if(!x)return;
+    if(x.ar){if(x.ar.st===x.st)x.arNo=1;delete x.ar;} // you changed what the scores marked: left to you from now on
+    if(x.st===v)delete x.st;else x.st=v;
+    selDerive(n);
+    save();renderPendientes();
     return;
   }
   // marking a result: tap to mark, tap the same one again to unmark, tap another to change it
@@ -11092,6 +11143,14 @@ function arNmView(n){
   const v={id:'nm'+n.id,event:n.event,date:n.date,time:n.time,market:'',legs:[{result:n.pick}],_nm:n};
   Object.defineProperty(v,'pendMark',{get:()=>n.pendMark});return v;
 }
+// one selection of a combi, seen as a single bet on its own match: its mark is the selection's ✓ / ✗ (x.st).
+// Its match's time: another pending bet on that match, else the combi's (a combi ends with its last match)
+function arSelView(n,i){
+  const x=n.selections[i],ev=String(x.ev||'').trim()||n.event,k=matchName(ev);
+  const o=k&&[...(D.bets||[]),...(D.normals||[])].find(y=>y!==n&&y.status==='pending'&&y.date&&!isCombi(y)&&matchName(y.event||'')===k);
+  const v={id:'nm'+n.id+'s'+i,event:ev,date:o?o.date:n.date,time:o?o.time:n.time,market:'',legs:[{result:x.name}],_nm:n,_sel:x};
+  Object.defineProperty(v,'pendMark',{get:()=>x.st});return v;
+}
 function arCandidates(manual){
   const oldest=shiftedISO(-AR_MAX_DAYS),now=Date.now();
   const ok=b=>{
@@ -11104,7 +11163,10 @@ function arCandidates(manual){
     if(b.status!=='pending'||b.pendMark!=null||b.arNo||(b.legs||[]).length<2||!b.date||b.date<oldest||!arStarted(b))return false;
     if((b.legs||[]).some(l=>l.sels&&l.sels.length))return false; // a combi leg depends on other matches: marked by hand
     return ok(b);
-  }),...(D.normals||[]).filter(n=>n.status==='pending'&&n.pendMark==null&&!n.arNo&&n.pick&&!isCombi(n)&&n.date&&n.date>=oldest&&arStarted(n)).map(arNmView).filter(ok)];
+  }),...(D.normals||[]).filter(n=>n.status==='pending'&&n.pendMark==null&&!n.arNo&&n.pick&&!isCombi(n)&&n.date&&n.date>=oldest&&arStarted(n)).map(arNmView).filter(ok),
+    // combis: each selection still pending (not one you marked or took back) is checked on its own
+    ...(D.normals||[]).filter(n=>n.status==='pending'&&n.pendMark==null&&!n.arNo&&isCombi(n)&&n.date&&n.date>=oldest).flatMap(n=>
+      (n.selections||[]).map((x,i)=>!x.st&&!x.arNo&&String(x.name||'').trim()?arSelView(n,i):null).filter(v=>v&&v.date>=oldest&&arStarted(v))).filter(ok)];
 }
 // the ESPN days a bet's match can be filed under
 function arDays(b){
@@ -11274,6 +11336,10 @@ async function pendAutoResults(manual){
     let marked=0,playing=0,notFound=0,unclear=0,needKey=0;
     const afq=[],key=!!afKey();
     const mark=(v,r,hit)=>{
+      if(v._sel){ // a combi's selection: ✓ / ✗ on it, the combi's mark follows
+        const x=v._sel;x.st=r.leg;x.ar={st:r.leg,score:r.score,at:Date.now()};if(r.live)x.ar.live=1;
+        const note=arStatNote(v,hit);if(note)x.ar.stat=note;selDerive(v._nm);marked++;return;
+      }
       const b=v._nm||v;
       b.pendMark=r.leg;b.autoRes={leg:r.leg,score:r.score,at:Date.now()};if(r.live)b.autoRes.live=1;
       const note=arStatNote(v,hit);if(note)b.autoRes.stat=note;if(hit.m.afId)b.autoRes.src='af';marked++;
