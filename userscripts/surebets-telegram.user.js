@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Surebets → Telegram (canales: fútbol, tenis, basket y 🦫 Circustancial)
 // @namespace    adrian.surebets.telegram
-// @version      3.13.1
+// @version      3.14.0
 // @description  Lee las surebets de BetHero Sports y las reparte por Telegram en 12 canales: fútbol (F1/F2/F3, principales y secundarios), tenis (T1 principales/secundarios, T2 ATP 250), basket (NBA + Euroliga y ⭐️NBA: apuestas de jugador de las estrellas), 🦫 Circustancial (el filtro especial del día), ROI bajo, menos de 1 hora y CONTROL (todo).
 // @author       Adrian
 // @match        https://betherosports.com/es/arbitrage*
@@ -28,7 +28,7 @@
      y recarga la pestaña (cuando la cola está vacía): al arrancar se ejecuta la versión descargada en vez de esta.
      Además Tampermonkey instala la nueva versión por su cuenta (@updateURL) en su próxima comprobación.
      Los tokens de los bots NO están en este código: se guardan en Tampermonkey (ver SECRETOS_SEMILLA). */
-  const AUTO = { url: 'https://raw.githubusercontent.com/amiralles01/surebets-calculator/main/userscripts/surebets-telegram.user.js', version: '3.13.1', clave: 'auto_codigo_v1', fallo: 'auto_fallo_v1', vista: 'auto_version_vista_v1', cadaMin: 2, global: '__sbtgAuto_surebets-telegram' };
+  const AUTO = { url: 'https://raw.githubusercontent.com/amiralles01/surebets-calculator/main/userscripts/surebets-telegram.user.js', version: '3.14.0', clave: 'auto_codigo_v1', fallo: 'auto_fallo_v1', vista: 'auto_version_vista_v1', cadaMin: 2, global: '__sbtgAuto_surebets-telegram' };
   const autoVersionDe = (txt) => { const m = /\/\/ @version\s+([\d.]+)/.exec(String(txt || '').slice(0, 4000)); return m ? m[1] : ''; };
   const autoMasNueva = (a, b) => {
     const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
@@ -85,7 +85,7 @@
   setInterval(autoComprobar, AUTO.cadaMin * 60000);
   // v3.9.1 · Aviso por Telegram en CADA actualización («actualizado de X a Y» + novedades). Se reintenta cada 30 s hasta que
   // de verdad se manda (antes se perdía si la pestaña aún no era la principal o si ya había salido otro aviso en los últimos 30 min).
-  const AUTO_NOVEDADES = 'En Vivo: espera más larga antes de enviar (tenis 20 s, resto 10 s). Cámbialo con /espera';
+  const AUTO_NOVEDADES = 'Avisa por aquí si este dispositivo no está enlazado con la app (🔗 App): sin enlace, las ya registradas no pueden ir a 🦫 Circustancial';
   function autoAvisar() {
     const antes = autoGet(AUTO.vista, '');
     if (antes === AUTO.version) return;
@@ -603,7 +603,7 @@
 
   /* ═══════════════════ A partir de aquí no hace falta tocar nada ═══════════════════ */
 
-  const VERSION = '3.13.1';
+  const VERSION = '3.14.0';
   const MODO_CODIGO = CONFIG.MODO;
   const ZONAS = {
     segura: { num: '1', emoji: '🟢', nombre: 'NIVEL 1' },
@@ -2213,6 +2213,33 @@
     const cab = `✅ <b>YA REGISTRADA EN LA APP</b> · no sale en ningún canal${r.borradas ? ` (borrada de ${esc(r.borradas)})` : ''}` + (tuya ? `\n💼 <i>Tu apuesta: ${esc(tuya)}</i>` : '');
     encolarControl(a.clave + '>APP', cab + '\n\n' + cuerpo, a.clave);
   }
+  // ✅ v3.14.0 · Si este dispositivo no está enlazado con la app (o el enlace ha caducado / no responde), las ya registradas
+  // NO pueden ir a 🦫 Circustancial y salen como cualquier otra. Antes no avisaba de nada: ahora lo dice por Telegram
+  // (al minuto de arrancar y, si sigue igual, cada 6 h), y avisa también cuando vuelve a funcionar.
+  const APP_AVISO_KEY = 'app_aviso_v1';
+  function problemaApp() {
+    if (!(CONFIG.APP && CONFIG.APP.activo) || !canalRegistradas()) return '';
+    if (!appEnlace()) return 'sin_enlace';
+    if (app.caducado) return 'caducado';
+    if (app.error && (!app.ts || ahora() - app.ts > 15 * 60000) && ahora() - (estado.inicio || 0) > 5 * 60000) return 'error';
+    return '';
+  }
+  function vigilarApp() {
+    if (CONFIG.MODO === 'simulacion' || ahora() - (estado.inicio || ahora()) < 60000) return;
+    const p = problemaApp();
+    const prev = store.get(APP_AVISO_KEY, null) || {};
+    if (!p) {
+      if (prev.p && app.ts) { store.set(APP_AVISO_KEY, {}); aviso('🔗 App enlazada otra vez: las ya registradas vuelven a ir a 🦫 Circustancial.', 'app_ok'); }
+      return;
+    }
+    if (prev.p === p && ahora() - (prev.ts || 0) < 6 * 3600000) return;
+    store.set(APP_AVISO_KEY, { p, ts: ahora() });
+    const como = 'Arréglalo en ESTE dispositivo: abre la app → New bet → botón Telegram → «Copy link code»; en BetHero, panel del script → 🔗 App → pega el código → Aceptar.';
+    const txt = p === 'sin_enlace' ? '🔗 Este dispositivo NO está enlazado con la app de apuestas: las surebets que ya tienes registradas no van a 🦫 Circustancial (salen como cualquier otra). ' + como
+      : p === 'caducado' ? '🔗 El enlace con la app ha caducado: las ya registradas no van a 🦫 Circustancial. ' + como
+      : '🔗 No consigo leer la app de apuestas (' + app.error + '): mientras tanto las ya registradas no van a 🦫 Circustancial. Si sigue así, vuelve a enlazarla: ' + como;
+    aviso(txt, 'app_' + p);
+  }
   const fmtNum = (x) => String(Math.round((+x || 0) * 100) / 100).replace('.', ',');
   function textoApp() {
     const e = appEnlace();
@@ -3451,6 +3478,7 @@
     if (t - ultimoPanel > 1000) { ultimoPanel = t; pintarPanel(); }
     if (estado.lider && t - (estado.ultimoPuente || 0) > 60000) { estado.ultimoPuente = t; publicarPuente(); }
     if (estado.iniciado && estado.lider && CONFIG.APP && CONFIG.APP.activo && !app.busy && appEnlace() && t - app.intento > Math.max(10, CONFIG.APP.cadaSeg || 30) * 1000) leerApp();
+    if (estado.iniciado && estado.lider && t - (estado.ultimaRevisionApp || 0) > 30000) { estado.ultimaRevisionApp = t; vigilarApp(); }
   }
 
   function cambiarModo(m) {
