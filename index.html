@@ -5894,9 +5894,14 @@ function registerBet(){
     legs:res.valid.map((o,i)=>legOut(o,i,houses[i]||o.house||`Bookmaker ${i+1}`,res))};
   if(newBetType==='Middle'){bet.mid=1;bet.midProfit=midBothRes(res);}
   applyCats(bet,'sbr-category');
-  D.bets.unshift(bet);const uw=unifyMatchName(bet);const mw=timeVal?syncMatchWhen(bet):[];save();updateBadges();renderPendientes();
+  D.bets.unshift(bet);const uw=unifyMatchName(bet);const mw=timeVal?syncMatchWhen(bet):[];
+  const side=sbSameSide(bet),ss=side?sbToSameSideNormals(bet):null;
+  save();updateBadges();renderPendientes();
   document.getElementById('sbRegModal').style.display='none';
   newBetCat=null;sbPrefill=null;renderRepeatSel();
+  if(ss){renderNormals(document.getElementById('nbSearch').value);renderProfit();
+    toast(sameSideMsg(side,ss.list.length)+matchWhenMsg(mw),'Undo',()=>{const s=new Set(ss.list.map(n=>n.id));D.normals=D.normals.filter(x=>!s.has(x.id));undoMatchWhen(mw);save();updateBadges();refreshAfterPend();toast('Registration undone');});
+    return;}
   toast(`Surebet saved to pending · ${res.profit>=0?'+':''}${fmt(res.profit)} €${matchWhenMsg(mw)}${unifyMsg(uw,bet)}`,'View pending',()=>navTo('pendientes'));
 }
 document.getElementById('sbr-cancel').addEventListener('click',()=>{document.getElementById('sbRegModal').style.display='none';editingSbId=null;sbEd=null;convDraft=null;});
@@ -5931,6 +5936,9 @@ document.getElementById('sbr-save').addEventListener('click',()=>{
       convAfter(`${b.event||'Bet'} · ${n>1?n+' bets joined into one ':'now counts as a '}${b.mid?'middle':'surebet'}`,undo);
       return;
     }
+    {const side=b.status==='pending'&&!b.coPart?sbSameSide(b):null,ss=side?sbToSameSideNormals(b):null;
+      if(ss){document.getElementById('sbRegModal').style.display='none';editingSbId=null;sbEd=null;
+        convAfter(`${b.event||'Bet'} · `+sameSideMsg(side,ss.list.length),ss.undo);return;}}
     save();updateBadges();
     renderSurebets(document.getElementById('sbSearch').value);renderProfit();renderPendientes();
     if(document.getElementById('page-categorias').style.display!=='none')renderCategorias();
@@ -7312,6 +7320,28 @@ function convSbSave(){
   cvClose();
   convAfter(`${b.event||'Bet'} · split into ${r.length} separate bets`,()=>{const s=new Set(ids);D.normals=D.normals.filter(x=>!s.has(x.id));if(!D.bets.some(x=>x.id===b.id))D.bets.unshift(JSON.parse(snap));if(hid){ids.forEach(id=>delete D.hidden['nm:'+id]);D.hidden['sb:'+b.id]=hid;}});
 }
+// Every leg on the same side (Menos de 23.5 + Menos de 23.5, or two Más / two Menos lines): that's no
+// surebet, it's separate bets → the side they share ('Menos' / 'Más' / the result), else null
+function sbSameSide(b){
+  const L=(b&&b.legs)||[];if(L.length<2||L.some(l=>l.sels&&l.sels.length))return null;
+  const k=L.map(l=>outKey(l.result));if(k.some(x=>!x||/^outcome \d+$/.test(x)))return null;
+  const dir=x=>{const m=x.replace(/[^a-z0-9.+\- ]+/g,' ').replace(/\s+/g,' ').trim().match(/^(mas de|mas|over|menos de|menos|under)\s*\d+(?:\.\d+)?$/);return m?(/^(mas|over)/.test(m[1])?'Más':'Menos'):null;};
+  const d=k.map(dir);if(d[0]&&d.every(x=>x===d[0]))return d[0];
+  return k.every(x=>x===k[0])?String(L[0].result).trim():null;
+}
+// a pending surebet whose legs are all on the same side → one Normal bet per bookmaker, in its place.
+// → {list, undo} (null if it can't be split)
+function sbToSameSideNormals(b){
+  const r=normalsFromSb(b,(b.legs||[]).map(()=>'normal'));if(typeof r==='string')return null;
+  // a marked result is for the side they share: they all won or all lost
+  if(b.status==='pending'&&b.pendMark!=null&&b.pendMark!=='both'){const pm=sbHasWin(b,b.pendMark)?'won':null;r.forEach(n=>{if(pm)n.pendMark=pm;else delete n.pendMark;});}
+  const snap=JSON.stringify(b),ids=r.map(n=>n.id),hid=D.hidden&&D.hidden['sb:'+b.id];
+  D.bets=D.bets.filter(x=>x.id!==b.id);
+  if(hid){delete D.hidden['sb:'+b.id];ids.forEach(id=>D.hidden['nm:'+id]=1);}
+  r.slice().reverse().forEach(n=>D.normals.unshift(n));
+  return {list:r,undo:()=>{const s=new Set(ids);D.normals=D.normals.filter(x=>!s.has(x.id));if(!D.bets.some(x=>x.id===b.id))D.bets.unshift(JSON.parse(snap));if(hid){ids.forEach(id=>delete D.hidden['nm:'+id]);D.hidden['sb:'+b.id]=hid;}}};
+}
+function sameSideMsg(side,n){return `Same side (${side}) · saved as ${n} Normal bets`;}
 function convAfter(msg,undo){
   save();updateBadges();refreshAfterPend();
   if(document.getElementById('page-categorias').style.display!=='none')renderCategorias();
@@ -10581,9 +10611,15 @@ function quickRegister(){
   const r=registerCurrent();if(!r)return;const {bet,res}=r;
   const uw=unifyMatchName(bet);
   const mw=bet.time?syncMatchWhen(bet):[];
+  const side=sbSameSide(bet),ss=side?sbToSameSideNormals(bet):null;
   save();updateBadges();render();renderRepeatSel();fillQuickDefaults();
+  if(ss)renderNormals(document.getElementById('nbSearch').value);
   const queued=tgNext();
   if(!queued){renderTgCard();const f=document.querySelector('#outcomesList .oi');if(f)f.focus();}
+  if(ss){toast(sameSideMsg(side,ss.list.length)+matchWhenMsg(mw),'Undo',()=>{
+    const s=new Set(ss.list.map(n=>n.id));D.normals=D.normals.filter(x=>!s.has(x.id));undoMatchWhen(mw);
+    bet.legs.forEach((l,i)=>{if(outcomes[i]){outcomes[i].odd=l.odd;if(l.sels&&outcomes[i].sels)outcomes[i].sels=l.sels.map(x=>({name:x.name,odd:x.odd?String(x.odd):''}));}});
+    save();updateBadges();render();refreshAfterPend();toast('Registration undone');});return;}
   const n=D.bets.filter(b=>b.status==='pending'&&evKey(b)===evKey(bet)).length;
   toast(`${bet.mid?'Middle saved':'Saved'}${n>1?` · #${n} on this match`:''} · ${res.profit>=0?'+':''}${fmt(res.profit)} €${bet.mid?` · both win ${bet.midProfit>=0?'+':''}${fmt(bet.midProfit)} €`:''}${bet.categoryId?' · '+catName(bet.categoryId):''}${matchWhenMsg(mw)}${unifyMsg(uw,bet)}`,'Undo',()=>{
     D.bets=D.bets.filter(b=>b.id!==bet.id);undoMatchWhen(mw);
