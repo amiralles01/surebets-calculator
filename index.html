@@ -2576,7 +2576,10 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .pc-mline{flex-basis:100%;display:flex;min-width:0}
 .sb-sub .mkt{font-size:12.5px}
 /* compact legs: outcome + odds on top, bookmaker underneath */
-.pc-leg{grid-template-areas:"r o" "h h"}
+.pc-leg{grid-template-areas:"r o" "h p"}
+.pc-lp{grid-area:p;align-self:end;justify-self:end;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+.pc-lp.pos{color:var(--green)}.pc-lp.neg{color:var(--red)}
+.pc-leg.marked .pc-lp{color:#fff}
 .pc-r{font-size:13.5px;font-weight:700;color:var(--text)}
 .pc-h{font-size:12px;font-weight:550;color:var(--muted)}
 .pc-h mark{color:inherit}
@@ -2944,10 +2947,6 @@ body.np .ni[data-page="profit"],body.np .tab[data-tab="profit"],body.np .today-s
 .lv-stat{position:relative;display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px 3px;border-radius:999px;background:rgba(44,109,180,.1);color:#1F4F86;
   font-size:11.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden}
 .lv-stat b{font-size:12.5px;font-weight:800;color:#163E6C}
-.lv-now{display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px 2px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;background:rgba(120,120,120,.12);color:#5b5b5b}
-.lv-now b{font-size:12.5px;font-weight:800;font-family:inherit}
-.lv-now.pos{background:rgba(31,122,69,.12);color:#1C6B3C}.lv-now.pos b{color:#145A30}
-.lv-now.neg{background:rgba(200,60,40,.11);color:#A23A27}.lv-now.neg b{color:#8E2E1D}
 .pb-stat:not(:empty){display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .lv-stat .lvs-b,.lv-stat .lvs-l{color:#5A7DA6;font-weight:600}
 .lv-stat i{position:absolute;left:0;bottom:0;height:2px;width:var(--p,0%);background:#2C6DB4;border-radius:2px}
@@ -7675,11 +7674,16 @@ function pendSbLegs(b,promos){
     return legs.length?legs.map((l,li)=>{const r=promos[li];
       if(cpp&&cpp[li]!=null)return`<span class="pc-leg co-done" title="Cashed out — already in the balance"><span class="pc-h"><mark>${esc(l.house||'—')}</mark></span><span class="pc-o">${fmt(l.odd||0)}</span><span class="pc-r">Cashed ${fmt(cpp[li])} €</span></span>`;
       return`<button class="pc-leg${r?' promo':''}${mk===li||(mk!=='both'&&legWins(b,mk,li))?' marked':''}" data-pwinbid="${b.id}" data-pwinleg="${li}" title="${mk===li?'Marked as the winner — tap to unmark':'Tap to mark this as the outcome that happened'}" aria-pressed="${mk===li}" style="--bk:${bkBrand(l.house)}${r?';--hl:'+r.color:''}">
-        <span class="pc-h"><mark>${esc(l.house||'—')}</mark></span><span class="pc-o"><mark>${fmt(l.odd||0)}</mark></span><span class="pc-r">${legRes(l)}</span></button>`;}).join('')
+        <span class="pc-h"><mark>${esc(l.house||'—')}</mark></span><span class="pc-o"><mark>${fmt(l.odd||0)}</mark></span><span class="pc-r">${legRes(l)}</span>${legIfWin(b,li)}</button>`;}).join('')
       +(b.mid?`<button class="pc-leg both${mk==='both'?' marked':''}" data-pwinbid="${b.id}" data-pwinleg="both" title="${mk==='both'?'Marked: both won — tap to unmark':'The middle hit: both legs won'}" aria-pressed="${mk==='both'}"><span class="pc-h"><mark>Both</mark></span><span class="pc-o"></span><span class="pc-r">Middle ${midBoth(b)>=0?'+':''}${fmt(midBoth(b))} €</span></button>`:'')
       :`<button class="pc-mk won pc-act${mk==='won'?' on':''}" data-pid="${b.id}" data-kind="sb" data-action="won">Won</button>`;
 }
 // what a surebet shows as its profit: the marked result's, or the expected one
+// what the surebet makes if this leg's side wins: under the odds of each leg button
+function legIfWin(b,li){
+  const p=b.mid&&(b.legs||[]).length<2?null:sbResultProfit(b,li);if(p==null||isNaN(p))return '';
+  return `<span class="pc-lp ${p>0.004?'pos':p<-0.004?'neg':'zero'}" title="Profit if this side wins">${p>0.004?'+':''}${fmt(p)} €</span>`;
+}
 function pendSbProfit(b){const mk=b.pendMark,cpp=coPartOf(b);return cpp?coPartProfit(b,mk==null||mk==='won'?null:mk):sbResultProfit(b,mk)??(b.profit||0);}
 // ⋯ panel: details, note, Edit / + bet / Flag / Cash out / Void / Hide
 function pendExtraHtml(kind,item,tw,key){
@@ -7718,7 +7722,7 @@ function pendBoardRow(kind,item,tw){
   }
   return `<div class="pb-row ${kind}${marked?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
     <div class="pb-mk"><div class="pb-mk1">${mkt?`<span class="pb-mkt" style="--mk:${mktColor(mkt)}" title="${esc(mkt)}"><i></i>${esc(mkt)}</span>`:`<span class="pb-mkt none">${kind==='sb'?(item.mid?'Middle':'Surebet'):'Bet'}</span>`}${tags}${promoTag(pr)}</div>${kind==='nm'?selsCheck(item,'pb-sels'):''}
-      <div class="pb-mk2"><span class="pb-stat" data-lv="${lk}" data-lvp="stat">${lvStatHtml(st&&st.stat)}${lvNowHtml(st)}</span>${lkChip(kind,item)}${arLine(item,true)}${pendNoteLine(kind,item)}${flagTag(kind,item)}</div></div>
+      <div class="pb-mk2"><span class="pb-stat" data-lv="${lk}" data-lvp="stat">${lvStatHtml(st&&st.stat)}</span>${lkChip(kind,item)}${arLine(item,true)}${pendNoteLine(kind,item)}${flagTag(kind,item)}</div></div>
     ${legs}
     <span class="pb-profit ${p>0.004?'pos':p<-0.004?'neg':'zero'}"${tip?` title="${tip}"`:''}>${p>0.004?'+':''}${fmt(p)} €</span>
     <div class="pb-act">${marked?PEND_RESOLVE(kind,item.id):''}<button class="pb-ic" data-pedit="${kind}:${item.id}" title="Edit this bet">${PEND_IC.edit}</button><button class="pb-ic${open?' on':''}" data-pcmore="${esc(key)}" title="More: note, flag, cash out, void, hide" aria-expanded="${open}">${PEND_IC.more}</button></div>
@@ -11528,7 +11532,7 @@ async function lvRefresh(force){
       const st=m.done?'post':m.live?'in':'pre';
       const score=ten?(A.ls.length?arScore(m,A,B):'0-0'):(isNaN(A.score)||isNaN(B.score)?'':A.score+'-'+B.score);
       const clock=ten?(A.ls.length?'Set '+A.ls.length:''):(/^(in progress|en curso|live)$/i.test(m.clock)?'':m.clock);
-      lvState.set(key,{st,clock,score,start:m.date,sport:m.sport,stat:st==='pre'?null:lvStatOf(key.startsWith('sb:')?'sb':'nm',item,hit),now:st==='pre'?null:lvNowOf(key.startsWith('sb:')?'sb':'nm',item,hit)});
+      lvState.set(key,{st,clock,score,start:m.date,sport:m.sport,stat:st==='pre'?null:lvStatOf(key.startsWith('sb:')?'sb':'nm',item,hit)});
     });
   }finally{
     lvBusy=false;
@@ -11550,38 +11554,6 @@ function lvStatOf(kind,item,hit){
   const side=s0.who?arSide(s0.who,A,B):null,team=side&&side.length===1&&side[0]!=='draw'?side[0].name:'';
   return {name:AR_STAT_NAME[s0.stat]||s0.stat,v,lines,both,team};
 }
-// what the bet would pay if the match ended with the live score / stats as they are now:
-// {p: profit, legs: [i…] that would win} — null when a leg can't be told from the live data
-function lvNowOf(kind,item,hit){
-  try{
-    const {m,A,B}=hit;
-    if(m.sport==='tennis'&&!m.done)return null; // a set score isn't a result
-    const M=Object.assign({},m,{done:true,live:false,bad:false});
-    if(kind==='nm'){
-      if(isCombi(item)||!item.pick)return null;
-      const sp=arLegSpec({market:''},{result:item.pick});const x=sp?arLegState(sp,M,A,B):null;if(!x)return null;
-      const win=item.potentialWin!=null?item.potentialWin:+(((item.stake||0)*((item.odd||1)-1)).toFixed(2));
-      const loss=item.potentialLoss!=null?item.potentialLoss:(item.type==='Freebet'?0:-(item.stake||0));
-      return {p:x==='win'?win:x==='lose'?loss:0,r:x};
-    }
-    const L=item.legs||[];if(!L.length||coPartOf(item))return null;
-    const res=L.map(l=>{const sp=arLegSpec(item,l);return sp?arLegState(sp,M,A,B):null;});
-    if(res.some(x=>!x))return null;
-    const wins=res.map((x,i)=>x==='win'?i:-1).filter(i=>i>=0);
-    let p;
-    if(!res.includes('push')&&wins.length){
-      const w=wins.length===1?wins[0]:item.mid&&wins.length===L.length?'both':wins;
-      p=sbResultProfit(item,w);
-    }
-    if(p==null)p=cents(L.reduce((a,l,i)=>a+(res[i]==='win'?(l.minReturn!=null?l.minReturn:legPay(l)*(l.stake||0)):res[i]==='push'&&!l.fb?(l.stake||0):0),0)-(item.totalStake||0));
-    return {p,legs:wins};
-  }catch(e){return null;}
-}
-function lvNowHtml(v){
-  const x=v&&v.now;if(!x||v.st==='pre')return '';
-  const p=x.p,cls=p>0.004?'pos':p<-0.004?'neg':'zero',lbl=v.st==='post'?'Final':'If it ends now';
-  return `<span class="lv-now ${cls}" title="${v.st==='post'?'What this bet makes with the final result':'What this bet would make if the match ended with the live score / stats as they are now'}">${lbl} <b>${p>0.004?'+':''}${fmt(p)} €</b></span>`;
-}
 function lvStatHtml(x){
   if(!x)return '';
   const top=x.lines[x.lines.length-1],pct=top?Math.min(100,Math.round(x.v/top*100)):0,over=x.lines.length&&x.v>x.lines[0];
@@ -11594,9 +11566,9 @@ function lvInner(key){
   const v=lvState.get(key);if(!v)return '';
   if(v.st==='in'){
     const txt=[v.clock,v.score].filter(Boolean).map(esc).join(' · ');
-    return `<span class="lv-tag" title="Being played right now — live score from ESPN, updated every minute"><i class="lv-dot"></i>LIVE${txt?' '+txt:''}</span>${lvStatHtml(v.stat)}${lvNowHtml(v)}`;
+    return `<span class="lv-tag" title="Being played right now — live score from ESPN, updated every minute"><i class="lv-dot"></i>LIVE${txt?' '+txt:''}</span>${lvStatHtml(v.stat)}`;
   }
-  if(v.st==='post')return `<span class="lv-tag end" title="ESPN says this match has finished">Finished${v.score?' '+esc(v.score):''}</span>${lvStatHtml(v.stat)}${lvNowHtml(v)}`;
+  if(v.st==='post')return `<span class="lv-tag end" title="ESPN says this match has finished">Finished${v.score?' '+esc(v.score):''}</span>${lvStatHtml(v.stat)}`;
   const t=!isNaN(v.start)?new Date(v.start):null;
   return `<span class="lv-tag pre" title="ESPN still lists it as not started">${t&&t.getTime()>Date.now()-60000?'Starts '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'):'Not started yet'}</span>`;
 }
@@ -11605,7 +11577,7 @@ function lvSlot(kind,item){const k=kind+':'+item.id;return `<span class="lv-slot
 function lvPaint(){
   document.querySelectorAll('#pendList [data-lv]').forEach(el=>{
     const k=el.dataset.lv,part=el.dataset.lvp;
-    const h=part==='score'?lvScoreHtml(k):part==='stat'?lvStatHtml((lvState.get(k)||{}).stat)+lvNowHtml(lvState.get(k)):lvInner(k);if(el.innerHTML!==h)el.innerHTML=h;
+    const h=part==='score'?lvScoreHtml(k):part==='stat'?lvStatHtml((lvState.get(k)||{}).stat):lvInner(k);if(el.innerHTML!==h)el.innerHTML=h;
     if(part==='stat')return;
     const row=el.closest('.pc-row,.pend-item,.pb-match');if(row)row.classList.toggle('lv-on',(lvState.get(k)||{}).st==='in');
   });
