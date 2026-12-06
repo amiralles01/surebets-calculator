@@ -115,6 +115,11 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 .sck svg{width:14px;height:14px}
 .sck.yes:hover{color:var(--green);border-color:var(--green)}.sck.no:hover{color:var(--red);border-color:var(--red)}
 .sck.yes.on{background:var(--green);border-color:var(--green);color:#fff}.sck.no.on{background:var(--red);border-color:var(--red);color:#fff}
+.sck.vd:hover{color:var(--amber,#d89614);border-color:var(--amber,#d89614)}.sck.vd.on{background:var(--amber,#d89614);border-color:var(--amber,#d89614);color:#fff}
+.sel-ck.void{border-left-color:var(--amber,#d89614);opacity:.8}.sel-ck.void .sel-ck-n{background:var(--amber,#d89614);color:#fff}.sel-ck.void .sel-ck-t{text-decoration:line-through;text-decoration-color:var(--faint)}
+.sel-ck-vd{display:inline-block;margin-left:4px;padding:0 6px;border-radius:99px;font-size:10px;font-weight:700;background:var(--amber,#d89614);color:#fff;text-decoration:none}
+.sel-ck-h b.vd{color:var(--amber,#d89614)}.odd-was{opacity:.55;font-weight:400}
+.nf-sel.void{border-left:3px solid var(--amber,#d89614);padding-left:4px;border-radius:4px}.nf-sel-vd{grid-column:1/-1;font-size:11px;font-weight:650;color:var(--amber,#d89614)}
 @media(max-width:820px){.sck{width:36px;height:34px}.sel-ck{font-size:12.5px}}
 #m-sels .nf-sel,.nf-sels.narrow .nf-sel{grid-template-columns:minmax(0,1fr) 84px 30px}
 #m-sels .nf-sel .sel-m,.nf-sels.narrow .nf-sel .sel-m{grid-column:1/-1}
@@ -5161,13 +5166,28 @@ function isFractionalHouse(house){
 function payOdd(house,odd){if(!(odd>1)||!isFractionalHouse(house))return odd;const f=fractionFor(odd);return f?f.v:odd;}
 // a combi pays the product of its selections; at fractional bookmakers each selection pays its real fraction.
 // If the total odds were typed (or edited) and don't match the selections, the typed total is used as it is.
+// A void selection (st 'void') counts as 1.00: it drops out of the product (or, with a typed total, the total is divided by its odds).
 function comboPay(house,sels,odd){
-  const v=(sels||[]).map(x=>+x.odd).filter(o=>o>1);
-  if(!v.length)return payOdd(house,odd);
-  const raw=v.reduce((a,o)=>a*o,1);
-  if(!(odd>1)||Math.abs(raw-odd)<=Math.max(0.006,odd*0.002))return v.reduce((a,o)=>a*payOdd(house,o),1);
-  return odd;
+  const all=(sels||[]).filter(x=>+x.odd>1);
+  if(!all.length)return payOdd(house,odd);
+  const raw=all.reduce((a,x)=>a*x.odd,1);
+  if(!(odd>1)||Math.abs(raw-odd)<=Math.max(0.006,odd*0.002))return all.filter(x=>!selVoid(x)).reduce((a,x)=>a*payOdd(house,+x.odd),1);
+  if((sels||[]).filter(selFilled).every(selVoid))return 1; // every selection void: the stake comes back
+  return Math.max(1,odd/all.filter(selVoid).reduce((a,x)=>a*x.odd,1));
 }
+function selVoid(x){return !!x&&x.st==='void';}
+function hasVoidSel(n){return !!n&&Array.isArray(n.selections)&&n.selections.some(selVoid);}
+// the combi's odds once its void selections count as 1.00 (the ticket's odds when none is void)
+function selsVoidOdd(sels,odd){
+  const all=(sels||[]).filter(x=>+x.odd>1),vo=all.filter(selVoid);if(!vo.length)return odd;
+  if((sels||[]).filter(selFilled).every(selVoid))return 1;
+  const raw=all.reduce((a,x)=>a*x.odd,1);
+  if(!(odd>1)||Math.abs(raw-odd)<=Math.max(0.006,odd*0.002))return +all.filter(x=>!selVoid(x)).reduce((a,x)=>a*x.odd,1).toFixed(3);
+  return +Math.max(1,odd/vo.reduce((a,x)=>a*x.odd,1)).toFixed(3);
+}
+function nmOdd(n){return isCombi(n)?selsVoidOdd(n.selections,n.odd):n.odd;}
+// the odds as shown: a combi with void selections shows the ticket's odds struck through and the ones it pays now
+function nmOddHtml(n){return hasVoidSel(n)?`<s class="odd-was">${fmt(n.odd||0)}</s> ${fmt(nmOdd(n)||0)}`:fmt(n.odd||0);}
 function isCombi(n){return !!n&&(n.type==='Combi'||!!n.combi||(Array.isArray(n.selections)&&n.selections.length>0));}
 // a combi selection: the match it's on and its market (both optional), plus its odds (optional too)
 function selTxt(x){return [x&&x.ev,x&&x.name].map(v=>String(v||'').trim()).filter(Boolean).join(' · ')||'?';}
@@ -5177,29 +5197,37 @@ function selsAutoOdd(sels){const f=(sels||[]).filter(selFilled);if(!f.length)ret
 function selsSave(sels){return (sels||[]).filter(selFilled).map(x=>{const ev=String(x.ev||'').trim(),o={name:String(x.name||'').trim(),odd:parseFloat(x.odd)||null};selKeep(x,o);return ev?{ev,...o}:o;});}
 function selsEdit(sels){return (sels||[]).map(x=>selKeep(x,{ev:x.ev||'',name:x.name||'',odd:x.odd!=null&&x.odd!==''?String(x.odd):''}));}
 // a selection's own result on Pending (st 'won' | 'lost', none = still pending), its automatic mark (ar) and arNo stay when it's edited
-function selKeep(x,o){if(x&&(x.st==='won'||x.st==='lost'))o.st=x.st;if(x&&x.ar)o.ar=x.ar;if(x&&x.arNo)o.arNo=1;return o;}
-// the combi's mark follows its selections: one failed → Lost, all fulfilled → Won, otherwise not marked yet
+function selKeep(x,o){if(x&&(x.st==='won'||x.st==='lost'||x.st==='void'))o.st=x.st;if(x&&x.ar)o.ar=x.ar;if(x&&x.arNo)o.arNo=1;return o;}
+// the combi's mark follows its selections: one failed → Lost, all fulfilled (or void) → Won, all void → Void, otherwise not marked yet
 function selDerive(n){
   const L=(n.selections||[]).filter(selFilled);if(!L.length)return;
-  const r=L.some(x=>x.st==='lost')?'lost':L.every(x=>x.st==='won')?'won':null;
+  const r=L.some(x=>x.st==='lost')?'lost':L.every(selVoid)?'anulada':L.every(x=>x.st==='won'||selVoid(x))?'won':null;
   if(r)n.pendMark=r;else delete n.pendMark;
   delete n.autoRes;
+}
+// a selection became void (or stopped being void): the combi pays at its new odds, so what it wins follows
+// (scaled from what it said, so a win you typed by hand keeps its proportion)
+function selVoidSync(n,pay0){
+  const pay1=nmPayOdd(n),st=+n.stake||0;if(!(st>0)||!(pay0>0)||Math.abs(pay1-pay0)<1e-9)return;
+  const w0=n.potentialWin!=null?+n.potentialWin:st*(pay0-1);
+  n.potentialWin=cents(Math.max(0,(w0+st)*pay1/pay0-st));
 }
 // Pending: a combi's selections one under another, each one with its own ✓ (fulfilled) / ✗ (failed); none = still pending
 function selsCheck(n,cls){
   if(n.status!=='pending')return selsLine(n,cls);
   const L=(n.selections||[]).map((x,i)=>[x,i]).filter(([x])=>(x.ev||x.name||'').trim());if(!L.length)return '';
-  const ok=L.filter(([x])=>x.st==='won').length,ko=L.filter(([x])=>x.st==='lost').length;
+  const ok=L.filter(([x])=>x.st==='won').length,ko=L.filter(([x])=>x.st==='lost').length,vd=L.filter(([x])=>selVoid(x)).length;
+  const V='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><line x1="6.5" y1="17.5" x2="17.5" y2="6.5"/></svg>';
   const Y='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   const N='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-  return `<span class="${cls} sel-ck-list"><span class="sel-ck-h">Selections · <b class="ok">${ok} ✓</b>${ko?` <b class="ko">${ko} ✗</b>`:''}${L.length-ok-ko?` · ${L.length-ok-ko} pending`:''}</span>${L.map(([x,i],k)=>{const s=x.st;
+  return `<span class="${cls} sel-ck-list"><span class="sel-ck-h">Selections · <b class="ok">${ok} ✓</b>${ko?` <b class="ko">${ko} ✗</b>`:''}${vd?` <b class="vd">${vd} void</b>`:''}${L.length-ok-ko-vd?` · ${L.length-ok-ko-vd} pending`:''}${vd?` · odds now <b class="vd">${fmt(nmOdd(n)||0)}</b>`:''}</span>${L.map(([x,i],k)=>{const s=x.st;
     const a=x.ar&&x.ar.st===s?`<span class="sel-ck-ar" title="Marked from the ${x.ar.live?'live':'final'} score${x.ar.stat?' ('+esc(x.ar.stat)+')':''} — check it">${x.ar.live?'Live':'Result'} ${esc(x.ar.score||'')}</span>`:'';
-    return `<span class="sel-ck ${s||'pend'}"><span class="sel-ck-n">${k+1}</span><span class="sel-ck-t">${esc(matchName(x.ev||'')&&matchName(x.ev||'')===matchName(n.event||'')&&x.name?x.name:selTxt(x))}${x.odd?` <i>@ ${fmt(x.odd)}</i>`:''}${a}</span><span class="sel-ck-b"><button type="button" class="sck no${s==='lost'?' on':''}" data-selck="${n.id}:${i}:lost" aria-pressed="${s==='lost'}" title="${s==='lost'?'Marked as failed — tap to unmark':'It failed'}">${N}</button><button type="button" class="sck yes${s==='won'?' on':''}" data-selck="${n.id}:${i}:won" aria-pressed="${s==='won'}" title="${s==='won'?'Marked as fulfilled — tap to unmark':'It was fulfilled'}">${Y}</button></span></span>`;}).join('')}</span>`;
+    return `<span class="sel-ck ${s||'pend'}"><span class="sel-ck-n">${k+1}</span><span class="sel-ck-t">${esc(matchName(x.ev||'')&&matchName(x.ev||'')===matchName(n.event||'')&&x.name?x.name:selTxt(x))}${x.odd?` <i>@ ${s==='void'?'<s>'+fmt(x.odd)+'</s> 1.00':fmt(x.odd)}</i>`:''}${s==='void'?' <span class="sel-ck-vd">Void</span>':''}${a}</span><span class="sel-ck-b"><button type="button" class="sck vd${s==='void'?' on':''}" data-selck="${n.id}:${i}:void" aria-pressed="${s==='void'}" title="${s==='void'?'Void — tap to unmark':'Void (cancelled): counts as odds 1.00'}">${V}</button><button type="button" class="sck no${s==='lost'?' on':''}" data-selck="${n.id}:${i}:lost" aria-pressed="${s==='lost'}" title="${s==='lost'?'Marked as failed — tap to unmark':'It failed'}">${N}</button><button type="button" class="sck yes${s==='won'?' on':''}" data-selck="${n.id}:${i}:won" aria-pressed="${s==='won'}" title="${s==='won'?'Marked as fulfilled — tap to unmark':'It was fulfilled'}">${Y}</button></span></span>`;}).join('')}</span>`;
 }
 // one row of selections (New bet: p='', Edit bet: p='m')
 function selRowHtml(x,i,p){
   const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-  return `<div class="nf-sel"><input type="text" class="sel-m" data-${p}selm="${i}" list="selMatchDl" placeholder="Match ${i+1} (optional) · e.g. Alcaraz vs Sinner" value="${esc(x.ev||'')}" autocomplete="off"><input type="text" class="sel-k" data-${p}seln="${i}" placeholder="Market (optional) · e.g. Over 2.5" value="${esc(x.name||'')}" autocomplete="off"><input type="text" class="sel-o" inputmode="decimal" autocomplete="off" step="0.01" min="1.01" data-${p}selo="${i}" placeholder="Odds" value="${x.odd!==''&&x.odd!=null?x.odd:''}"><button type="button" class="bd2" data-${p}seldel="${i}" title="Remove">${X}</button></div>`;
+  return `<div class="nf-sel${selVoid(x)?' void':''}"${selVoid(x)?' title="Void: counts as odds 1.00 (change it on Pending)"':''}><input type="text" class="sel-m" data-${p}selm="${i}" list="selMatchDl" placeholder="Match ${i+1} (optional) · e.g. Alcaraz vs Sinner" value="${esc(x.ev||'')}" autocomplete="off"><input type="text" class="sel-k" data-${p}seln="${i}" placeholder="Market (optional) · e.g. Over 2.5" value="${esc(x.name||'')}" autocomplete="off"><input type="text" class="sel-o" inputmode="decimal" autocomplete="off" step="0.01" min="1.01" data-${p}selo="${i}" placeholder="Odds" value="${x.odd!==''&&x.odd!=null?x.odd:''}"><button type="button" class="bd2" data-${p}seldel="${i}" title="Remove">${X}</button></div>${selVoid(x)?`<div class="nf-sel-vd">↑ Selection ${i+1} is void · counts as odds 1.00</div>`:''}`;
 }
 // the match suggestions of a selection: your pending matches first, then the ones of the last two weeks
 function fillSelMatchDl(){
@@ -6109,7 +6137,7 @@ function renderNormals(filter=''){
     const isPending=n.status==='pending';
     const sLabel={pending:'Pending',won:'Won',lost:'Lost',anulada:'Void'}[n.status]||'';
     const sCls={pending:'sp',won:'sw',lost:'sl3',anulada:'sa'}[n.status]||'';
-    const oddStakeLine=n.odd?`<div class="ni2-note">Odds ${fmt(n.odd)} · Staked ${fmt(n.stake||0)} €${n.selections&&n.selections.length?' · '+n.selections.map(x=>(x.st==='won'?'<b style="color:var(--green)">✓</b> ':x.st==='lost'?'<b style="color:var(--red)">✗</b> ':'')+esc(selTxt(x))+(x.odd?' @ '+fmt(x.odd):'')).join(' + '):''}</div>`:'';
+    const oddStakeLine=n.odd?`<div class="ni2-note">Odds ${nmOddHtml(n)} · Staked ${fmt(n.stake||0)} €${n.selections&&n.selections.length?' · '+n.selections.map(x=>(x.st==='won'?'<b style="color:var(--green)">✓</b> ':x.st==='lost'?'<b style="color:var(--red)">✗</b> ':selVoid(x)?'<b style="color:var(--amber,#d89614)">Void</b> ':'')+esc(selTxt(x))+(x.odd?' @ '+(selVoid(x)?'<s>'+fmt(x.odd)+'</s> 1.00':fmt(x.odd)):'')).join(' + '):''}</div>`:'';
     let pnlHtml;
     if(isPending){
       const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
@@ -6841,7 +6869,8 @@ function fillCategorySelect(sel,selectedId){
 }
 function updateNormalPreview(){
   const type=document.getElementById('m-type').value;
-  const odd=parseFloat(document.getElementById('m-odd').value)||0;
+  let odd=parseFloat(document.getElementById('m-odd').value)||0;
+  if(mSels&&mSels.some(selVoid))odd=selsVoidOdd(mSels,odd); // void selections count as 1.00
   const stake=parseFloat(document.getElementById('m-stake').value)||0;
   document.getElementById('m-stake-label').textContent=type==='Freebet'?'Freebet amount (€)':'Amount staked (€)';
   const preview=document.getElementById('m-preview');
@@ -7024,7 +7053,7 @@ function refundSync(n,ask){
   if(!lost){delete r.yes;delete r.no;}
   if(lost&&r.cond==='one'&&!r.yes&&!r.no){ // the selections you ticked answer it: exactly one failed and the rest fulfilled
     const L=(n.selections||[]).filter(selFilled),ko=L.filter(x=>x.st==='lost').length;
-    if(ko>=2)r.no=1;else if(ko===1&&L.every(x=>x.st==='won'||x.st==='lost'))r.yes=1;
+    if(ko>=2)r.no=1;else if(ko===1&&L.every(x=>x.st==='won'||x.st==='lost'||selVoid(x)))r.yes=1;
   }
   if(lost&&r.cond==='one'&&!r.yes&&!r.no&&ask){
     if(confirm(`${n.event||'Bet'} · ${n.house||''}\nRefund promo: did only ONE selection fail?\n\nOK = yes, add ${fmt(rfAmt(n))} € ${rfKindTxt(r)}\nCancel = no, more than one failed`))r.yes=1;else r.no=1;
@@ -7138,7 +7167,7 @@ document.getElementById('sbr-ct').addEventListener('click',e=>{
 });
 function cvStatus(x,kind){
   if(kind==='nm'){if(x.cashOut!=null)return ['Cashed out',x.profit>=0?'won':'lost'];
-    return x.status==='won'?['Won','won']:x.status==='lost'?['Lost','lost']:x.status==='anulada'?['Void','']:[x.pendMark?'Pending · marked '+(x.pendMark==='won'?'won':'lost'):'Pending',''];}
+    return x.status==='won'?['Won','won']:x.status==='lost'?['Lost','lost']:x.status==='anulada'?['Void','']:[x.pendMark?'Pending · marked '+(x.pendMark==='won'?'won':x.pendMark==='anulada'?'void':'lost'):'Pending',''];}
   return x.status==='pending'?['Pending','']:x.status==='anulada'?['Void','']:[x.cashOut!=null?'Cashed out':'Settled',(x.profit||0)>=0?'won':'lost'];
 }
 function uniqId(id,taken){while(taken(id))id++;return id;}
@@ -7661,8 +7690,8 @@ function pendCompactHtml(kind,item,tw){
   const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
   return `<div class="pc-row nm${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
     ${pendTimeHtml(n,withDate,'nm')}
-    <div class="pc-ev"><span class="pc-ttl"><b>${esc(n.event)}</b> ${nmPill(n)}${promoTag(pr)}</span>${n.pick?`<span class="pc-mline">${mktChip(n.pick)}</span>`:''}${selsCheck(n,'pc-mline')}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n,true)}<span class="pc-sub"><span class="pc-nmh${pr?' promo':''}"><mark>${esc(n.house||'No bookmaker')}</mark> @ <mark>${fmt(n.odd||0)}</mark></span> · ${fmt(n.stake||0)} €</span>${pendNoteLine('nm',n)}${flagTag('nm',n)}</div>
-    <span class="pc-profit ${n.pendMark==='lost'?'neg':'pos'}" title="If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €">${n.pendMark==='lost'?fmt(loss):'+'+fmt(win)} €</span>
+    <div class="pc-ev"><span class="pc-ttl"><b>${esc(n.event)}</b> ${nmPill(n)}${promoTag(pr)}</span>${n.pick?`<span class="pc-mline">${mktChip(n.pick)}</span>`:''}${selsCheck(n,'pc-mline')}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n,true)}<span class="pc-sub"><span class="pc-nmh${pr?' promo':''}"><mark>${esc(n.house||'No bookmaker')}</mark> @ <mark>${nmOddHtml(n)}</mark></span> · ${fmt(n.stake||0)} €</span>${pendNoteLine('nm',n)}${flagTag('nm',n)}</div>
+    <span class="pc-profit ${n.pendMark==='lost'?'neg':'pos'}" title="If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €">${n.pendMark==='lost'?fmt(loss):n.pendMark==='anulada'?'0':'+'+fmt(win)} €</span>
     <div class="pc-legs pc-nm-btns">${pendMarkBtns(n,' pc-act')}${n.pendMark!=null?PEND_RESOLVE('nm',n.id):''}</div>
     <span class="pc-tail">${more}</span>
     ${open?pendExtraHtml('nm',n,tw,key):''}
@@ -7691,7 +7720,7 @@ function pendExtraHtml(kind,item,tw,key){
     return `<div class="pc-extra">${pendBoardOn()?'':pendJoinHtml(b)}${sbSubHtml(b,tw,true)}<div class="pend-meta">${pendHouseChip([...new Set(legs.map(l=>l.house))])}<span>${fmtWhen(b.date,b.time)}</span>${b.totalStake?`<span>Staked: ${fmt(b.totalStake)} €</span>`:''}${b.minReturn?`<span>Min. return: ${fmt(b.minReturn)} €</span>`:''}</div>
         ${pendNoteEdit('sb',b)}<div class="pc-btns">${PEND_EDIT('sb',b.id)}<button class="btn-void pend-add" data-padd="sb:${b.id}" title="Register another bet on this match">+ Bet on this match</button>${flagBtn('sb',b)}<button class="btn-void" data-cashout="sb:${b.id}">Cash out</button><button class="btn-void" data-pid="${b.id}" data-kind="sb" data-action="anulada">Void</button>${hideBtnHtml(key,true)}</div></div>`;}
   const n=item;
-  return `<div class="pc-extra">${pendBoardOn()?'':pendJoinHtml(n)}<div class="pend-meta">${pendHouseChip([n.house])}<span>${fmtWhen(n.date,n.time)}</span><span>Odds ${fmt(n.odd||0)}</span><span>Staked: ${fmt(n.stake||0)} €</span></div>
+  return `<div class="pc-extra">${pendBoardOn()?'':pendJoinHtml(n)}<div class="pend-meta">${pendHouseChip([n.house])}<span>${fmtWhen(n.date,n.time)}</span><span>Odds ${nmOddHtml(n)}</span><span>Staked: ${fmt(n.stake||0)} €</span></div>
       ${pendNoteEdit('nm',n)}<div class="pc-btns">${PEND_EDIT('nm',n.id)}<button class="btn-void pend-add" data-padd="nm:${n.id}" title="Register another bet on this match">+ Bet on this match</button>${flagBtn('nm',n)}<button class="btn-void" data-cashout="nm:${n.id}">Cash out</button><button class="btn-void" data-pid="${n.id}" data-kind="nm" data-action="anulada">Void</button>${hideBtnHtml(key,true)}</div></div>`;
 }
 // ══ PENDING BOARD (PC, compact view): one block per match, one line per bet ══
@@ -7717,8 +7746,8 @@ function pendBoardRow(kind,item,tw){
     legs=`<div class="pb-legs" style="--n:${n}">${pendSbLegs(b,itemPromos('sb',b))}</div>`;p=pendSbProfit(b);
   }else{
     const n=item,win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
-    legs=`<div class="pb-legs pb-nm"><span class="pb-slip${pr?' promo':''}" style="--bk:${bkBrand(n.house)}"><span class="pc-h"><mark>${esc(n.house||'No bookmaker')}</mark></span><span class="pb-slip-n">${fmt(n.stake||0)} € @ <b>${fmt(n.odd||0)}</b></span></span>${pendMarkBtns(n,'')}</div>`;
-    p=n.pendMark==='lost'?loss:win;tip=`If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €`;
+    legs=`<div class="pb-legs pb-nm"><span class="pb-slip${pr?' promo':''}" style="--bk:${bkBrand(n.house)}"><span class="pc-h"><mark>${esc(n.house||'No bookmaker')}</mark></span><span class="pb-slip-n">${fmt(n.stake||0)} € @ <b>${nmOddHtml(n)}</b></span></span>${pendMarkBtns(n,'')}</div>`;
+    p=n.pendMark==='lost'?loss:n.pendMark==='anulada'?0:win;tip=`If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €`;
   }
   return `<div class="pb-row ${kind}${marked?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
     <div class="pb-mk"><div class="pb-mk1">${mkt?`<span class="pb-mkt" style="--mk:${mktColor(mkt)}" title="${esc(mkt)}"><i></i>${esc(mkt)}</span>`:`<span class="pb-mkt none">${kind==='sb'?(item.mid?'Middle':'Surebet'):'Bet'}</span>`}${tags}${promoTag(pr)}</div>${kind==='nm'?selsCheck(item,'pb-sels'):''}
@@ -8059,7 +8088,7 @@ function renderPendientesInner(){
     return`<div class="pend-item${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
       <div class="pend-left">
         <div class="pend-ev">${esc(n.event)} ${nmPill(n)}${promoTag(pr)}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n)}</div>${n.pick?`<div class="sb-sub">${mktChip(n.pick)}</div>`:''}${selsCheck(n,'sb-sub')}
-        <div class="pend-meta">${pendHouseChip([n.house])}<span>${fmtWhen(n.date,n.time)}${n.resolveDate?' → '+fmtDate(n.resolveDate):''}</span><span class="pc-nmh${pr?' promo':''}">Odds <mark>${fmt(n.odd||0)}</mark></span><span>Staked: ${fmt(n.stake||0)} €</span></div>
+        <div class="pend-meta">${pendHouseChip([n.house])}<span>${fmtWhen(n.date,n.time)}${n.resolveDate?' → '+fmtDate(n.resolveDate):''}</span><span class="pc-nmh${pr?' promo':''}">Odds <mark>${nmOddHtml(n)}</mark></span><span>Staked: ${fmt(n.stake||0)} €</span></div>
         ${pendOpen.has('nm:'+n.id)?pendNoteEdit('nm',n):pendNoteLine('nm',n)}${flagTag('nm',n)}
       </div>
       <div class="pend-right">
@@ -8220,7 +8249,7 @@ function pendResolveItem(kind,item){
 }
 function pendMarkLabel(kind,item){
   const m=item.pendMark;
-  if(kind==='nm')return m==='won'?'Won':'Lost';
+  if(kind==='nm')return m==='won'?'Won':m==='anulada'?'Void':'Lost';
   if(m==='both'&&item.mid)return 'Middle hit · both won';
   if(sbHasWin(item,m)){const L=item.legs.map((l,i)=>i).filter(i=>legWins(item,m,i)).map(i=>item.legs[i].house||'Leg '+(i+1));return L.join(' + ')+' won';}
   return 'Won';
@@ -8337,8 +8366,15 @@ document.getElementById('pendList').addEventListener('click',e=>{
   const sck=e.target.closest('[data-selck]');
   if(sck){
     const [id,i,v]=sck.dataset.selck.split(':');const n=(D.normals||[]).find(x=>x.id===+id);const x=n&&n.status==='pending'&&(n.selections||[])[+i];if(!x)return;
+    if(v==='void'&&x.st!=='void'&&!(+x.odd>1)){ // a void selection counts as 1.00, so its odds are needed to take it out of the total
+      const o=parseFloat(String(prompt(`Odds of this selection (${selTxt(x)})?\nIt's taken out of the combi's odds.`,'')||'').replace(',','.'));
+      if(!(o>1)){toast('Void needs the odds of that selection');return;}
+      x.odd=o;
+    }
+    const pay0=nmPayOdd(n);
     if(x.ar){if(x.ar.st===x.st)x.arNo=1;delete x.ar;} // you changed what the scores marked: left to you from now on
     if(x.st===v)delete x.st;else x.st=v;
+    selVoidSync(n,pay0);
     selDerive(n);
     save();renderPendientes();
     return;
@@ -11762,7 +11798,7 @@ function mxRender(){
   const mine=[...D.bets.filter(b=>b.status==='pending'&&matchName(b.event)===mn).map(b=>({k:'sb',x:b})),...(D.normals||[]).filter(n=>n.status==='pending'&&matchName(n.event)===mn).map(n=>({k:'nm',x:n}))];
   if(mine.length){
     h+=`<div class="card st-card"><div class="ch"><span class="ct">Your bets on it</span><span class="st-hint">${mine.length} pending</span></div><div class="cb mx-mine">`+mine.map(({k,x})=>{
-      if(k==='nm')return `<div class="mx-bet"><div><b>${esc(x.pick||'(no pick)')}</b><small>${nmPill(x)} ${esc(x.house||'')} @ ${fmt(x.odd||0)} · ${fmt(x.stake||0)} €${x.type==='Freebet'?' FB':''}</small></div>${x.pendMark?`<span class="sb2 ${x.pendMark==='won'?'sw':'sl3'}">${x.pendMark==='won'?'Won':'Lost'}</span>`:''}</div>`;
+      if(k==='nm')return `<div class="mx-bet"><div><b>${esc(x.pick||'(no pick)')}</b><small>${nmPill(x)} ${esc(x.house||'')} @ ${fmt(x.odd||0)} · ${fmt(x.stake||0)} €${x.type==='Freebet'?' FB':''}</small></div>${x.pendMark?`<span class="sb2 ${x.pendMark==='won'?'sw':x.pendMark==='anulada'?'sa':'sl3'}">${x.pendMark==='won'?'Won':x.pendMark==='anulada'?'Void':'Lost'}</span>`:''}</div>`;
       return `<div class="mx-bet"><div><b>${esc(x.market||(x.mid?'Middle':'Surebet'))}</b><small>${(x.legs||[]).map((l,i)=>`<span class="mx-leg${x.pendMark!=null&&legWins(x,x.pendMark,i)?' on':''}">${esc(l.house||'')} · ${esc(l.result||'')} @ ${fmt(l.odd||0)}</span>`).join('')}</small></div><span class="mx-p ${(x.profit||0)>=0?'pos':'neg'}">${sg(x.profit||0)}</span></div>`;}).join('')+`</div></div>`;
   }
   if(M){
