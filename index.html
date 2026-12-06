@@ -11052,7 +11052,8 @@ const AR_SET_N={primer:1,first:1,segundo:2,second:2,tercer:3,third:3,cuarto:4,fo
 // what one leg is on, from the market and its selection ("1er Set - Total de Juegos" · "Más de 9.5");
 // null = a market this doesn't read (props, halves and quarters, exact scores…)
 function arLegSpec(b,l){
-  const parts=[b.market,l.result].filter(Boolean).join(' - ').split(/\s+[-–]\s+/);
+  // "Total de Tiros a puerta · Más de 10.5": a middle dot (or a bar) splits market and selection like a dash
+  const parts=[b.market,l.result].filter(Boolean).join(' - ').split(/\s+[-–—·•|]\s+/);
   const st=arStatSpec(parts);if(st!==undefined)return st;
   const sel=arNorm(parts.pop()),mk0=arNorm(parts.join(' '));
   const sm=mk0.match(AR_SET);
@@ -11094,7 +11095,10 @@ function arStatSpec(parts){
   const sel=arNorm(parts[parts.length-1]);
   const t=sel.match(/^(.*?)\s*\b(mas de|mas|over|menos de|menos|under|o|u)\s*(\d+(?:\.\d+)?)$/);if(!t)return null;
   const line=+t[3];if(Math.abs(line*4%2)===1)return null; // quarter lines
-  const name=t[1]||(parts.length>2?arNorm(parts.slice(1,-1).join(' ')):'');
+  let name=t[1]||(parts.length>2?arNorm(parts.slice(1,-1).join(' ')):'');
+  // "Total de Tiros a puerta Más de 10.5" (no separator): the words before the line are the market, not a team —
+  // keep only what's left once the stat and filler words are gone ("… del Equipo Arsenal" → "arsenal")
+  if(t[1]&&hit[1].test(t[1]))name=t[1].replace(hit[1],' ').replace(/\b(total(es)?|de|del|la|el|los|las|en|partido|match|equipo|team|jugador|jugadora|player|a puerta|al arco|on target)\b/g,' ').replace(/\s+/g,' ').trim();
   const mk=arNorm(parts[0]);
   const player=/jugador|player|\bjugadora\b/.test(mk);
   if(player&&!name)return null;
