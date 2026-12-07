@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Apuestas +EV → Telegram (los mismos 12 canales)
 // @namespace    adrian.ev.telegram
-// @version      1.0.7
+// @version      1.0.8
 // @description  Lee las apuestas de valor (+EV) de BetHero Sports (página «Valor Positivo») y las reparte en los mismos 12 canales de Telegram que el script de surebets, con las mismas reglas. Script aparte: no toca el de surebets.
 // @author       Adrian
 // @match        https://betherosports.com/es/value-bets*
@@ -14,8 +14,8 @@
 // @connect      api.telegram.org
 // @connect      raw.githubusercontent.com
 // @connect      hc-ping.com
-// @updateURL    https://raw.githubusercontent.com/amiralles01/surebets-calculator/main/userscripts/ev-telegram.user.js
-// @downloadURL  https://raw.githubusercontent.com/amiralles01/surebets-calculator/main/userscripts/ev-telegram.user.js
+// @updateURL    https://raw.githubusercontent.com/amiralles01/bankroll/main/userscripts/ev-telegram.user.js
+// @downloadURL  https://raw.githubusercontent.com/amiralles01/bankroll/main/userscripts/ev-telegram.user.js
 // ==/UserScript==
 
 (function () {
@@ -26,7 +26,7 @@
      y recarga la pestaña (cuando la cola está vacía): al arrancar se ejecuta la versión descargada en vez de esta.
      Además Tampermonkey instala la nueva versión por su cuenta (@updateURL) en su próxima comprobación.
      Los tokens de los bots NO están en este código: se guardan en Tampermonkey (ver SECRETOS_SEMILLA). */
-  const AUTO = { url: 'https://raw.githubusercontent.com/amiralles01/surebets-calculator/main/userscripts/ev-telegram.user.js', version: '1.0.7', clave: 'auto_codigo_v1', fallo: 'auto_fallo_v1', vista: 'auto_version_vista_v1', cadaMin: 5, global: '__sbtgAuto_ev-telegram' };
+  const AUTO = { url: 'https://raw.githubusercontent.com/amiralles01/bankroll/main/userscripts/ev-telegram.user.js', version: '1.0.8', clave: 'auto_codigo_v1', fallo: 'auto_fallo_v1', vista: 'auto_version_vista_v1', cadaMin: 5, global: '__sbtgAuto_ev-telegram' };
   const autoVersionDe = (txt) => { const m = /\/\/ @version\s+([\d.]+)/.exec(String(txt || '').slice(0, 4000)); return m ? m[1] : ''; };
   const autoMasNueva = (a, b) => {
     const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
@@ -534,7 +534,7 @@
 
   /* ═══════════════════ A partir de aquí no hace falta tocar nada ═══════════════════ */
 
-  const VERSION = '1.0.7';
+  const VERSION = '1.0.8';
   const MODO_CODIGO = CONFIG.MODO;
   const ZONAS = {
     segura: { num: '1', emoji: '🟢', nombre: 'NIVEL 1' },
