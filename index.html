@@ -3124,6 +3124,22 @@ body.np .ni[data-page="profit"],body.np .tab[data-tab="profit"],body.np .today-s
   .pb-profit{text-align:left;font-size:15px}
   .pb-ic{width:36px;height:36px}
 }
+/* phone: same pick at several houses folded into one row */
+.pb-sk-n{flex:none;font-size:11.5px;font-weight:750;color:#173F6B;background:#E6EEF8;border-radius:6px;padding:1px 6px}
+.pb-sk-mix{font-size:12px;color:#B7791F}
+.pb-sk-slip{gap:3px}
+.pb-sk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+.pb-sk-h .pc-h::before{content:'';display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--bk,var(--faint));margin-right:5px;vertical-align:1px}
+.pb-sk-h .pc-h{font-size:12.5px;font-weight:650;color:var(--pb-ink)}
+.pb-sk-h small{font-size:10.5px;color:var(--pb-mute)}
+.pb-sk-tot{font-size:11.5px;color:var(--pb-mute);border-top:1px dashed #E3DFD3;padding-top:3px;margin-top:1px}
+.pb-sk-tg svg{width:18px;height:18px;transition:transform .15s}
+.pb-sk-tg.on svg{transform:rotate(180deg)}
+.pb-stack{border-top:1px solid #EFECE4}
+.pb-head+.pb-stack{border-top:none}
+.pb-stack>.pb-row{border-top:none}
+.pb-sk-list{margin:0 8px 8px 14px;border-left:3px solid #E6EEF8;background:#FCFBF8;border-radius:0 0 8px 8px}
+.pb-sk-list>.pb-row:first-child{border-top:none}
 @media(max-width:380px){.pb-hb span{display:none}.pb-hb{padding:0 9px}}
 @media(max-width:520px){.pb-head:has([data-plink]) .pb-hb:not([data-plink]) span{display:none}}
 </style>
@@ -7781,8 +7797,46 @@ function pendBoardMatch(group,tw,withDate){
       <button type="button" class="pb-hb${pendJoinFor===jk?' on':''}" data-pjoin="${esc(jk)}" title="Same match under another name? Join them">${PEND_IC.join}<span>Join</span></button>
       <button type="button" class="pb-hb" data-padd="${keys[0]}" title="Register another bet on this match">${PEND_IC.add}<span>Add bet</span></button>
     </header>${pendJoinFor===jk?pendJoinHtml(first):''}${pendLinkFor===jk?pendLinkHtml(first):''}
-    ${group.map(x=>pendBoardRow(x.kind,x.item,tw)).join('')}
+    ${pendStacks(group).map(u=>u.stack?pendStackHtml(u.stack,tw):pendBoardRow(u.kind,u.item,tw)).join('')}
   </section>`;
+}
+// ── phone: normals of one match with the same pick (several houses / stakes) fold into one row; tap to open each bet ──
+const pendStackOpen=new Set(); // stacks the user opened (date|match|pick)
+function pendStackPick(n){return String(n.pick||'').toLowerCase().replace(/\s+/g,' ').trim();}
+function pendStacks(group){
+  if(pendDeskMQ.matches)return group;
+  const by=new Map();
+  group.forEach(x=>{if(x.kind!=='nm'||isCombi(x.item)||(x.item.selections||[]).length)return;const pk=pendStackPick(x.item);if(!pk)return;
+    const k=(x.item.date||'')+'|'+matchName(x.item.event||'')+'|'+pk;(by.get(k)||by.set(k,[]).get(k)).push(x);});
+  const out=[],done=new Set();
+  group.forEach(x=>{
+    const pk=x.kind==='nm'?(x.item.date||'')+'|'+matchName(x.item.event||'')+'|'+pendStackPick(x.item):'';
+    const st=pk&&by.get(pk);
+    if(st&&st.length>1){if(!done.has(pk)){done.add(pk);out.push({stack:{key:pk,items:st.map(y=>y.item)}});}return;}
+    out.push(x);
+  });
+  return out;
+}
+function nmShownProfit(n){
+  const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+  return {win,loss,p:n.pendMark==='lost'?loss:n.pendMark==='anulada'?0:win};
+}
+function pendStackHtml(st,tw){
+  const L=st.items,open=pendStackOpen.has(st.key),f=L[0],mkt=(f.pick||'').trim(),lk='nm:'+f.id,lv=lvState.get(lk);
+  const marks=[...new Set(L.map(n=>n.pendMark==null?'':n.pendMark))],mk=marks.length===1?marks[0]:null,allMarked=L.every(n=>n.pendMark!=null);
+  let win=0,loss=0,p=0,stake=0;L.forEach(n=>{const r=nmShownProfit(n);win+=r.win;loss+=r.loss;p+=r.p;stake+=n.stake||0;});
+  const houses=new Map();L.forEach(n=>{const h=n.house||'No bookmaker',o=houses.get(h)||{s:0,so:0,odds:new Set()};o.s+=n.stake||0;o.so+=(n.stake||0)*(n.odd||0);o.odds.add(fmt(n.odd||0));houses.set(h,o);});
+  const slips=[...houses].map(([h,o])=>`<span class="pb-sk-h" style="--bk:${bkBrand(h)}"><span class="pc-h"><mark>${esc(h)}</mark></span><span class="pb-slip-n">${fmt(o.s)} € @ <b>${o.odds.size===1?[...o.odds][0]:fmt(o.s?o.so/o.s:0)}</b>${o.odds.size>1?' <small>avg</small>':''}</span></span>`).join('');
+  const ids=L.map(n=>n.id).join(','),flag=L.find(n=>flagOf(n)),pr=L.map(n=>itemPromo('nm',n)).find(Boolean);
+  const btn=(a,t)=>`<button class="pc-mk ${a}${mk===a?' on':''}" data-pstack-mark="${ids}" data-act="${a}" aria-pressed="${mk===a}">${t}</button>`;
+  return `<div class="pb-stack${open?' open':''}">
+  <div class="pb-row nm pb-sk${mk&&mk!==''?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
+    <div class="pb-mk"><div class="pb-mk1">${mkt?`<span class="pb-mkt" style="--mk:${mktColor(mkt)}" title="${esc(mkt)}"><i></i>${esc(mkt)}</span>`:''}<span class="pb-sk-n">×${L.length}</span>${promoTag(pr)}</div>
+      <div class="pb-mk2"><span class="pb-stat" data-lv="${lk}" data-lvp="stat">${lvStatHtml(lv&&lv.stat)}</span>${arLine(f,true)}${flag?flagTag('nm',flag,true):''}${marks.length>1?'<span class="pb-sk-mix">Different results marked</span>':''}</div></div>
+    <div class="pb-legs pb-nm"><span class="pb-slip pb-sk-slip">${slips}<span class="pb-sk-tot">${L.length} bets · ${fmt(stake)} €</span></span>${btn('lost','Lost')}${btn('won','Won')}</div>
+    <span class="pb-profit ${p>0.004?'pos':p<-0.004?'neg':'zero'}" title="If they win +${fmt(win)} € · if they lose ${fmt(loss)} €">${p>0.004?'+':''}${fmt(p)} €</span>
+    <div class="pb-act">${allMarked?`<button class="btn-accept pc-act pc-resolve" data-pstack-resolve="${ids}" title="Settle all ${L.length} with their marked result">${PEND_IC.check}Resolve ${L.length}</button>`:''}<button class="pb-ic pb-sk-tg${open?' on':''}" data-pstack="${esc(st.key)}" title="${open?'Fold them into one row':'See each bet'}" aria-expanded="${open}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  </div>${open?`<div class="pb-sk-list">${L.map(n=>pendBoardRow('nm',n,tw)).join('')}</div>`:''}</div>`;
 }
 // ── join two names of one match (Niza vs Paris Saint-Germain = Nice vs PSG): every bet of this one takes the other's name ──
 let pendJoinFor=null; // the match (date|name) whose 'Same match as…' list is open
@@ -8355,6 +8409,24 @@ document.getElementById('pendList').addEventListener('click',e=>{
   const coBtn=e.target.closest('[data-cashout]');
   if(coBtn){const [k,i]=coBtn.dataset.cashout.split(':');openCashoutModal(k,+i);return;}
   if(e.target.closest('[data-resolve-all]')){pendResolveAll();return;}
+  const sk=e.target.closest('[data-pstack]');
+  if(sk){const k=sk.dataset.pstack;pendStackOpen.has(k)?pendStackOpen.delete(k):pendStackOpen.add(k);renderPendientes();return;}
+  const skm=e.target.closest('[data-pstack-mark]');
+  if(skm){
+    const ids=skm.dataset.pstackMark.split(',').map(Number),act=skm.dataset.act;
+    const L=(D.normals||[]).filter(n=>ids.includes(n.id)&&n.status==='pending');if(!L.length)return;
+    const all=L.every(n=>n.pendMark===act);
+    L.forEach(n=>{if(n.autoRes&&!n.autoRes.via&&n.autoRes.leg===n.pendMark&&n.pendMark!=null)n.arNo=1;delete n.autoRes;if(all)delete n.pendMark;else n.pendMark=act;});
+    save();renderPendientes();return;
+  }
+  const skr=e.target.closest('[data-pstack-resolve]');
+  if(skr){
+    const ids=skr.dataset.pstackResolve.split(',').map(Number);
+    const L=(D.normals||[]).filter(n=>ids.includes(n.id)&&n.status==='pending'&&n.pendMark!=null);if(!L.length)return;
+    pendUndoToast(L.map(n=>[D.normals,n]),`${L[0].event||'Bets'} · ${L.length} bets resolved`);
+    L.forEach(n=>pendResolveItem('nm',n));
+    save();updateBadges();refreshAfterPend();return;
+  }
   const rs=e.target.closest('[data-resolve]');
   if(rs){
     const [k,i]=rs.dataset.resolve.split(':');
