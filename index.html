@@ -11615,7 +11615,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const CL_DATA='https://raw.githubusercontent.com/amiralles01/bankroll/stats-data/uefa/';
 const CL_DAYS=10;          // bets from the last 10 days are checked
 const CL_EVERY_MIN=20;     // background check while Pending is open
-const CL_SRC={espn:{l:'Opta',full:'Opta (proveedor oficial de datos, publicado por ESPN)'},uefa:{l:'UEFA',full:'UEFA (estadísticas oficiales del partido en uefa.com)'}};
+const CL_SRC={espn:{l:'Opta',full:'Opta (Stats Perform, datos publicados por ESPN)'},uefa:{l:'UEFA',full:'UEFA (estadísticas oficiales del partido en uefa.com)'}};
 // which data each bookmaker settles stats markets with (others: told by the result you saved)
 const CL_HOUSE_SRC={bet365:'espn',winamax:'uefa'};
 const CL_ESPN_LG={'UEFA Champions League':'uefa.champions','UEFA Europa League':'uefa.europa','UEFA Conference League':'uefa.europa.conf'};
@@ -11745,7 +11745,7 @@ function clDiffs(L,c){
   return out;
 }
 // Opta's commentary lines of one player for a stat → [{min, es, en}]
-const CL_KIND=[[/^goal!/i,'gol'],[/^attempt saved/i,'remate a puerta, parado por el portero'],[/^attempt blocked/i,'remate bloqueado por un defensa'],[/^attempt missed/i,'remate que se marcha fuera'],[/^penalty saved/i,'penalti parado'],[/^penalty missed/i,'penalti fallado']];
+const CL_KIND=[[/^goal!/i,'que acaba en gol'],[/^attempt saved/i,'a puerta, parado por el portero'],[/^attempt blocked/i,'bloqueado por un defensa'],[/^attempt missed/i,'que se marcha fuera'],[/^penalty saved/i,'(penalti) parado por el portero'],[/^penalty missed/i,'(penalti) fallado']];
 const CL_BODY=[[/\bheader\b/i,'de cabeza'],[/right footed shot/i,'con la pierna derecha'],[/left footed shot/i,'con la pierna izquierda'],[/\bshot\b/i,'']];
 const CL_WHERE=[[/very close range/i,'a bocajarro'],[/centre of the box/i,'desde el centro del área'],[/outside the box/i,'desde fuera del área'],[/left side of the six yard box/i,'desde la izquierda del área pequeña'],
   [/right side of the six yard box/i,'desde la derecha del área pequeña'],[/six yard box/i,'desde el área pequeña'],[/left side of the box/i,'desde la izquierda del área'],[/right side of the box/i,'desde la derecha del área'],
@@ -11763,7 +11763,7 @@ function clActs(sum,name,stat){
       const m=/^goal!/i.test(t)?t.match(/\d+\.\s+([^.()]+?)\s+\(([^()]+)\)/):who;
       if(!m||!arPlayerIs(name,m[1]))return;ok=true;
       const body=(CL_BODY.find(([re])=>re.test(t))||[0,''])[1],where=(CL_WHERE.find(([re])=>re.test(t))||[0,''])[1];
-      es=[k[1],body,where].filter(Boolean).join(' ')+(/hits the (bar|post|crossbar)/i.test(t)?' (al palo)':'');
+      es='remate '+[body,where].filter(Boolean).join(' ')+(body||where?', ':'')+k[1]+(/hits the (bar|post|crossbar)/i.test(t)?' (al palo)':'');
     }else if(stat==='fouls'){
       const m=t.match(/^Foul by ([^.()]+?)\s+\(/i);if(!m||!arPlayerIs(name,m[1]))return;ok=true;es='falta cometida';
     }else if(stat==='yellow'||stat==='cards'){
