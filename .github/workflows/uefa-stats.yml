@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-7073tl]
+    paths: [tools/*.mjs, .github/workflows/uefa-stats.yml]
 permissions:
   contents: write
 concurrency:
@@ -13,12 +16,13 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      HAS_CLAIMS_KEYS: ${{ secrets.FIREBASE_KEY != '' && secrets.TELEGRAM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: app
-          sparse-checkout: tools
       - name: Check out the data branch (or start it)
         run: |
           git clone --depth 1 --branch stats-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data \
@@ -39,3 +43,14 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -q -m "UEFA stats $(date -u +%FT%TZ)"
           git push -q origin HEAD:stats-data
+      # Claims 24 h: your bets (read-only, FIREBASE_KEY secret) against the stats just saved → new claims to Telegram
+      - name: Claims check
+        if: env.HAS_CLAIMS_KEYS == 'true'
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          cd app
+          npm i --no-save --no-audit --no-fund --silent firebase-admin@12 playwright@1.49
+          npx playwright install --with-deps chromium > /dev/null
+          node tools/claims-check.mjs index.html

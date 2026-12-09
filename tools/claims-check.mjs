@@ -1,0 +1,97 @@
+// Claims, 24 h: reads your Bankroll bets from Firestore (service-account key in the FIREBASE_KEY secret), runs the
+// app's own Claims check in a headless browser (the same code as the Claims button) and sends each NEW claim to
+// Telegram (TELEGRAM_TOKEN secret) with its ready-made email. Read-only on your bets: the only thing it writes is
+// its own doc users/<you>/app/claims-bot (the Telegram chat and the claims already sent), which the app never reads.
+// Nothing about your bets is printed: this repository's Actions logs are public.
+// Usage: node tools/claims-check.mjs <path to index.html>
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import admin from 'firebase-admin';
+import { chromium } from 'playwright';
+
+const KEY = process.env.FIREBASE_KEY, TOKEN = process.env.TELEGRAM_TOKEN, APP = path.resolve(process.argv[2] || 'index.html');
+if (!KEY || !TOKEN) { console.log('FIREBASE_KEY or TELEGRAM_TOKEN not set: skipping'); process.exit(0); }
+admin.initializeApp({ credential: admin.credential.cert(JSON.parse(KEY)) });
+const db = admin.firestore();
+const tg = async (method, body) => {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({})); if (!j.ok) console.log('telegram', method, 'failed:', j.error_code || r.status); return j;
+};
+const iso = d => d.toISOString().slice(0, 10);
+const part = d => 'arc-' + d.slice(0, 7) + (+d.slice(8, 10) <= 15 ? '-1' : '-2');
+
+async function userData(ref) {
+  const main = (await ref.collection('app').doc('data').get()).data();
+  if (!main) return null;
+  const D = { ...main };
+  // settled bets older than 3 days live in half-month archive docs: the ones of the last 12 days are enough
+  const want = new Set([0, 6, 12].map(n => part(iso(new Date(Date.now() - n * 864e5)))));
+  for (const k of want) {
+    if (!(main.arc && main.arc[k])) continue;
+    const p = (await ref.collection('app').doc(k).get()).data(); if (!p) continue;
+    for (const c of ['bets', 'normals']) {
+      const have = new Map((D[c] || []).map((x, i) => [String(x.id), i]));
+      for (const x of p[c] || []) { const i = have.get(String(x.id)); if (i != null) D[c][i] = x; else (D[c] = D[c] || []).push(x); }
+    }
+  }
+  return D;
+}
+
+function serve(file) {
+  const html = fs.readFileSync(file);
+  return new Promise(res => { const s = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html); }).listen(0, '127.0.0.1', () => res(s)); });
+}
+
+async function claimsOf(browser, port, D) {
+  const ctx = await browser.newContext(); const pg = await ctx.newPage();
+  await pg.route(/gstatic\.com|googleapis\.com|firebaseio|google-analytics|googletagmanager/, r => r.abort());
+  await pg.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded' });
+  await pg.waitForFunction(() => typeof clScan === 'function', null, { timeout: 30000 });
+  const out = await pg.evaluate(async d => {
+    Object.assign(D, d); try { ensureShape(); } catch (e) {}
+    for (let i = 0; i < 120 && clBusy; i++) await new Promise(r => setTimeout(r, 500));
+    clLast = 0; await clScan(false);
+    return { err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
+      return { key: L.key, house: L.house, ev: L.ev, pick: L.pickTxt, comp: L.c.u.comp, gain: L.gain, won: L.o[L.fav] === 'win',
+        hs: S[L.hs].l, hv: L.v[L.hs], fs: S[L.fav].l, fv: L.v[L.fav], diffs: L.diffs.map(x => `${x.name}: ${S[L.fav].l} ${x[L.fav]} · ${S[L.hs].l} ${x[L.hs]}`), subject: m.subject, body: m.body, mail: clMailOf(L.house) }; }) };
+  }, D);
+  await ctx.close();
+  return out;
+}
+
+async function main() {
+  const users = await db.collection('users').listDocuments();
+  const server = await serve(APP), port = server.address().port;
+  const browser = await chromium.launch();
+  try {
+    for (const ref of users) {
+      const D = await userData(ref); if (!D) continue;
+      const botRef = ref.collection('app').doc('claims-bot');
+      const bot = (await botRef.get()).data() || {};
+      // the Telegram chat: the channel / chat where "claims" was written to the bot
+      if (!bot.chat) {
+        const u = await tg('getUpdates', { allowed_updates: ['message', 'channel_post'] });
+        const hit = (u.result || []).map(x => x.channel_post || x.message).filter(m => m && /^\s*\/?claims\b/i.test(m.text || '')).pop();
+        if (hit) { bot.chat = hit.chat.id; await botRef.set({ chat: bot.chat }, { merge: true });
+          await tg('sendMessage', { chat_id: bot.chat, text: '✅ Reclamaciones conectado. Aquí te llegará cada apuesta que se pueda reclamar (se revisa cada 30 min).' }); }
+        else { console.log('no Telegram chat yet: write "claims" in the channel where the bot is admin'); continue; }
+      }
+      const r = await claimsOf(browser, port, D);
+      const sent = bot.sent || {}, fresh = r.list.filter(x => !sent[x.key]);
+      console.log(`claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error)' : ''}`);
+      for (const x of fresh) {
+        const head = `🧾 RECLAMACIÓN · ${x.house}\n${x.ev} (${x.comp})\n${x.pick}\n\n${x.hs}: ${x.hv} → perdida\n${x.fs}: ${x.fv} → ${x.won ? 'ganada' : 'nula'}\nTe pueden pagar: +${x.gain.toFixed(2).replace('.', ',')} €` +
+          (x.diffs.length ? `\n\n${x.diffs.join('\n')}` : '') + `\n\nPara: ${x.mail || '(pon el correo de ' + x.house + ' en Claims)'}\nAsunto: ${x.subject}`;
+        const a = await tg('sendMessage', { chat_id: bot.chat, text: head.slice(0, 4000) });
+        const b = await tg('sendMessage', { chat_id: bot.chat, text: x.body.slice(0, 4000) });
+        if (a.ok && b.ok) sent[x.key] = new Date().toISOString();
+      }
+      // forget claims of bets that left the 10-day window
+      const open = new Set(r.list.map(x => x.key));
+      for (const k of Object.keys(sent)) if (!open.has(k) && Date.now() - Date.parse(sent[k]) > 15 * 864e5) delete sent[k];
+      await botRef.set({ chat: bot.chat, sent, checkedAt: new Date().toISOString() });
+    }
+  } finally { await browser.close(); server.close(); }
+}
+main().catch(e => { console.error('claims check failed:', e.message); process.exit(1); });
