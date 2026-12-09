@@ -43,9 +43,18 @@ function serve(file) {
   return new Promise(res => { const s = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html); }).listen(0, '127.0.0.1', () => res(s)); });
 }
 
+const ESPN = {};
 async function claimsOf(browser, port, D) {
   const ctx = await browser.newContext(); const pg = await ctx.newPage();
   await pg.route(/gstatic\.com|googleapis\.com|firebaseio|google-analytics|googletagmanager/, r => r.abort());
+  // ESPN refuses the browser's cross-origin calls from GitHub's servers: fetch them from Node and hand them to the page
+  await pg.route(/site\.api\.espn\.com/, async r => {
+    try {
+      const res = await fetch(r.request().url(), { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', accept: 'application/json' } });
+      ESPN[res.status] = (ESPN[res.status] || 0) + 1;
+      await r.fulfill({ status: res.status, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: Buffer.from(await res.arrayBuffer()) });
+    } catch (e) { ESPN.err = (ESPN.err || 0) + 1; await r.abort(); }
+  });
   await pg.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded' });
   await pg.waitForFunction(() => typeof clScan === 'function', null, { timeout: 30000 });
   const out = await pg.evaluate(async d => {
@@ -83,7 +92,7 @@ async function main() {
       }
       const r = await claimsOf(browser, port, D);
       const sent = bot.sent || {}, fresh = r.list.filter(x => !sent[x.key]);
-      console.log(JSON.stringify(r.diag)); console.log(`bets ${D.bets?.length || 0}/${D.normals?.length || 0}, stats legs ${r.legs}, found ${r.all} (${r.hid} sent/dismissed in the app) → claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error: ' + r.err.slice(0, 80) + ')' : ''}`);
+      console.log(JSON.stringify({ ...r.diag, espnNode: ESPN })); console.log(`bets ${D.bets?.length || 0}/${D.normals?.length || 0}, stats legs ${r.legs}, found ${r.all} (${r.hid} sent/dismissed in the app) → claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error: ' + r.err.slice(0, 80) + ')' : ''}`);
       for (const x of fresh) {
         const head = `🧾 RECLAMACIÓN · ${x.house}\n${x.ev} (${x.comp})\n${x.pick}\n\n${x.hs}: ${x.hv} → perdida\n${x.fs}: ${x.fv} → ${x.won ? 'ganada' : 'nula'}\nTe pueden pagar: +${x.gain.toFixed(2).replace('.', ',')} €` +
           (x.diffs.length ? `\n\n${x.diffs.join('\n')}` : '') + `\n\nPara: ${x.mail || '(pon el correo de ' + x.house + ' en Claims)'}\nAsunto: ${x.subject}`;
