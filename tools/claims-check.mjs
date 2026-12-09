@@ -65,7 +65,7 @@ async function claimsOf(browser, port, D) {
     const cf = clUefaFind; clUefaFind = (...a) => { finds++; const r = cf(...a); if (r) hits++; return r; };
     clLast = 0; await clScan(false); window.fetch = of; clUefaFind = cf;
     const all = clList.length, hid = clList.filter(L => L.no || L.sent).length, legs = clLegs().length;
-    return { diag: { finds, hits, net }, legs, all, hid, err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
+    return { done: clList.filter(L => L.no || L.sent).map(L => L.key), diag: { finds, hits, net }, legs, all, hid, err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
       return { key: L.key, house: L.house, ev: L.ev, pick: L.pickTxt, comp: L.c.u.comp, gain: L.gain, won: L.o[L.fav] === 'win',
         hs: S[L.hs].l, hv: L.v[L.hs], fs: S[L.fav].l, fv: L.v[L.fav], diffs: L.diffs.map(x => `${x.name}: ${S[L.fav].l} ${x[L.fav]} · ${S[L.hs].l} ${x[L.hs]}`), subject: m.subject, body: m.body, mail: clMailOf(L.house) }; }) };
   }, D);
@@ -98,11 +98,19 @@ async function main() {
           (x.diffs.length ? `\n\n${x.diffs.join('\n')}` : '') + `\n\nPara: ${x.mail || '(pon el correo de ' + x.house + ' en Claims)'}\nAsunto: ${x.subject}`;
         const a = await tg('sendMessage', { chat_id: bot.chat, text: head.slice(0, 4000) });
         const b = await tg('sendMessage', { chat_id: bot.chat, text: x.body.slice(0, 4000) });
-        if (a.ok && b.ok) sent[x.key] = new Date().toISOString();
+        if (a.ok && b.ok) sent[x.key] = { at: new Date().toISOString(), m: [a.result.message_id, b.result.message_id] };
       }
+      // marked sent or hidden in the app: take its messages out of Telegram (bots can delete their own for 48 h)
+      let gone = 0;
+      for (const k of r.done) {
+        const e = sent[k]; if (!e || typeof e !== 'object' || !e.m || e.del) continue;
+        for (const id of e.m) await tg('deleteMessage', { chat_id: bot.chat, message_id: id });
+        e.del = new Date().toISOString(); gone++;
+      }
+      if (gone) console.log(`removed ${gone} done claim(s) from Telegram`);
       // forget claims of bets that left the 10-day window
       const open = new Set(r.list.map(x => x.key));
-      for (const k of Object.keys(sent)) if (!open.has(k) && Date.now() - Date.parse(sent[k]) > 15 * 864e5) delete sent[k];
+      for (const k of Object.keys(sent)) if (!open.has(k) && Date.now() - Date.parse(typeof sent[k] === 'object' ? sent[k].at : sent[k]) > 15 * 864e5) delete sent[k];
       await botRef.set({ chat: bot.chat, sent, checkedAt: new Date().toISOString() });
     }
   } finally { await browser.close(); server.close(); }

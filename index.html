@@ -2267,6 +2267,12 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .cl-subj{font-size:12px;font-weight:600;margin-top:6px}
 .cl-to{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.cl-to input{flex:1;font-size:16px;padding:7px 9px}
 .cl-acts{display:flex;gap:7px;flex-wrap:wrap}.cl-acts button{flex:1;margin:0;min-width:80px}
+.cl-logh{font-size:12px;font-weight:700;color:var(--muted);margin:8px 2px 0;text-transform:uppercase;letter-spacing:.04em}
+.cl-log{background:var(--raised);border-radius:12px;padding:10px 12px;opacity:.85}
+.cl-log summary{display:flex;gap:8px;align-items:baseline;cursor:pointer;list-style:none}.cl-log summary::-webkit-details-marker{display:none}
+.cl-log summary b{font-size:13px}.cl-log summary span{font-size:12px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cl-log summary em{font-style:normal;font-size:11px;color:#c084fc;font-weight:700}
+.cl-log[open]{display:flex;flex-direction:column;gap:6px}.cl-logsrc{font-size:12px;color:var(--muted)}.cl-logsrc b{color:var(--green)}
+.cl-log pre{white-space:pre-wrap;font-family:inherit;font-size:12px;background:var(--surface);border-radius:8px;padding:9px;margin:0;max-height:240px;overflow:auto;user-select:text}
 .ar-btn.busy svg{animation:arSpin 1s linear infinite}.ar-btn:disabled{opacity:.6;cursor:default}
 @keyframes arSpin{to{transform:rotate(360deg)}}
 .promo-btn.live{color:var(--text)}.promo-btn.live svg{color:#B98A00}
@@ -11887,9 +11893,10 @@ function clEmail(L){
 function clMailOf(house){return ((D.claimMail||{})[bkKey(house)]||'').trim();}
 function clRender(){
   const box=document.getElementById('cl-list');
-  const show=clList.filter(x=>!x.no);
+  const show=clList.filter(x=>!x.no&&!x.sent);
   if(clBusy&&!clList.length){box.innerHTML='<div class="cl-empty">Checking the official stats and Opta…</div>';return;}
-  if(!show.length){box.innerHTML=`<div class="cl-empty">${clErr?'Couldn\'t load the stats: '+esc(clErr):'Nothing to claim right now.'}<br><small>Checked: stats bets of the last ${CL_DAYS} days in Champions, Europa, Conference League, Premier, LaLiga, Serie A, Bundesliga and Ligue 1 (official website vs Opta).</small></div>`;return;}
+  const log=clLogHtml();
+  if(!show.length){box.innerHTML=`<div class="cl-empty">${clErr?'Couldn\'t load the stats: '+esc(clErr):'Nothing to claim right now.'}<br><small>Checked: stats bets of the last ${CL_DAYS} days in Champions, Europa, Conference League, Premier, LaLiga, Serie A, Bundesliga and Ligue 1 (official website vs Opta).</small></div>`+log;return;}
   box.innerHTML=show.map((L,i)=>{
     const k=clList.indexOf(L),m=clEmail(L),SR=clSrc(L),H=SR[L.hs],F=SR[L.fav],mail=clMailOf(L.house);
     const diff=L.diffs.map(d=>`<li><b>${esc(d.name)}</b> ${F.l} ${d[L.fav]} · ${H.l} ${d[L.hs]}${d.acts.length?'<small>'+d.acts.map(a=>esc(a.min+' '+a.es)).join(' · ')+'</small>':''}</li>`).join('');
@@ -11900,8 +11907,24 @@ function clRender(){
       ${diff?`<ul class="cl-diff">${diff}</ul>`:''}
       <details class="cl-mail"><summary>Email (Spanish)</summary><div class="cl-subj">${esc(m.subject)}</div><pre>${esc(m.body)}</pre></details>
       <label class="cl-to">To <input type="email" data-cl-to="${esc(bkKey(L.house))}" value="${esc(mail)}" placeholder="${esc(L.house)} support email" autocomplete="off"></label>
-      <div class="cl-acts"><button class="btn-s" data-cl-copy="${k}">Copy</button><button class="btn-reg" data-cl-open="${k}">Open in Mail</button>${L.sent?`<button class="btn-s" data-cl-unsent="${k}">Not sent</button>`:`<button class="btn-s" data-cl-sent="${k}">Mark sent</button>`}<button class="btn-s" data-cl-no="${k}" title="Hide this one">Hide</button></div>
-    </div>`;}).join('');
+      <div class="cl-acts"><button class="btn-s" data-cl-copy="${k}">Copy</button><button class="btn-reg" data-cl-open="${k}">Open in Mail</button><button class="btn-s" data-cl-sent="${k}">Mark sent</button><button class="btn-s" data-cl-no="${k}" title="Hide this one">Hide</button></div>
+    </div>`;}).join('')+log;
+}
+// sent claims: kept with their email text (also after the bet leaves the ${CL_DAYS}-day window)
+function clLogAdd(L){
+  const m=clEmail(L),SR=clSrc(L);
+  if(!Array.isArray(D.claimLog))D.claimLog=[];
+  D.claimLog=D.claimLog.filter(x=>x.key!==L.key);
+  D.claimLog.unshift({key:L.key,house:L.house||'',ev:L.ev||'',pick:L.pickTxt||'',to:clMailOf(L.house),subject:m.subject,body:m.body,
+    src:`${SR[L.hs].l} ${L.v[L.hs]} · ${SR[L.fav].l} ${L.v[L.fav]}`,gain:+L.gain||0,at:Date.now()});
+}
+function clLogDel(key){if(!Array.isArray(D.claimLog))return null;const i=D.claimLog.findIndex(x=>x.key===key);if(i<0)return null;const [x]=D.claimLog.splice(i,1);if(!D.claimLog.length)delete D.claimLog;return x;}
+function clLogHtml(){
+  const log=Array.isArray(D.claimLog)?D.claimLog:[];if(!log.length)return '';
+  return `<div class="cl-logh">Sent claims · ${log.length}</div>`+log.map((x,i)=>`<details class="cl-log"><summary><b>${esc(x.house||'?')}</b><span>${esc(x.ev)}</span><em>${new Date(x.at).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})}</em></summary>
+    <div class="cl-pick">${esc(x.pick)}</div><div class="cl-logsrc">${esc(x.src||'')}${x.gain?` · <b>+${fmt(x.gain)} €</b>`:''}</div>
+    ${x.to?`<div class="cl-subj">Para: ${esc(x.to)}</div>`:''}<div class="cl-subj">${esc(x.subject)}</div><pre>${esc(x.body)}</pre>
+    <div class="cl-acts"><button class="btn-s" data-cl-logcopy="${i}">Copy</button><button class="btn-s" data-cl-logunsent="${i}">Not sent</button></div></details>`).join('');
 }
 function clOpen(){document.getElementById('claimModal').style.display='flex';clRender();if(!clBusy&&Date.now()-clLast>60000)clScan(false);}
 function clClose(){document.getElementById('claimModal').style.display='none';}
@@ -11920,10 +11943,16 @@ document.getElementById('claimModal').addEventListener('click',async e=>{
     if(!to){toast('Type '+(L.house||'the bookmaker')+"'s support email first");const i=document.querySelector(`[data-cl-to="${CSS.escape(bkKey(L.house))}"]`);if(i)i.focus();return;}
     location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;return;}
   if((L=g('data-cl-sent'))){
-    clMark(L,'clSent',true);L.sent=true;
+    clMark(L,'clSent',true);L.sent=true;clLogAdd(L);
     const it=L.item;if(!flagOf(it)){it.flag={r:'claim',note:'Reclamación '+clSrc(L)[L.fav].l+' vs '+clSrc(L)[L.hs].l,at:Date.now()};if(L.kind==='sb')it.flag.leg=L.li;}
     save();clRender();clBtnState();renderPendientes();toast('Marked as sent · the bet is flagged "Claim sent"');return;}
-  if((L=g('data-cl-unsent'))){clMark(L,'clSent',false);L.sent=false;save();clRender();clBtnState();return;}
+  {const el=e.target.closest('[data-cl-logcopy]');if(el){const x=D.claimLog[+el.dataset.clLogcopy];if(!x)return;
+    try{await navigator.clipboard.writeText(`Para: ${x.to||''}\nAsunto: ${x.subject}\n\n${x.body}`);toast('Email copied');}catch(err){toast("Couldn't copy — select the text");}return;}}
+  {const el=e.target.closest('[data-cl-logunsent]');if(el){const x=(D.claimLog||[])[+el.dataset.clLogunsent];if(!x)return;
+    clLogDel(x.key);const L2=clList.find(y=>y.key===x.key);
+    const it=L2?L2.item:[...(D.bets||[]),...(D.normals||[])].find(y=>(y.clSent||[]).includes(x.key));
+    if(it){const a=it.clSent||[];const j=a.indexOf(x.key);if(j>=0)a.splice(j,1);if(!a.length)delete it.clSent;}
+    if(L2)L2.sent=false;save();clRender();clBtnState();toast('Back in the claims list');return;}}
   if((L=g('data-cl-no'))){clMark(L,'clNo',true);L.no=true;save();clRender();clBtnState();
     toast('Hidden','Undo',()=>{clMark(L,'clNo',false);L.no=false;save();clRender();clBtnState();});return;}
 });
