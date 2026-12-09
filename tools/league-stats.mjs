@@ -72,7 +72,7 @@ async function laliga() {
         url: `https://www.laliga.com/partido/${m.slug}`,
         load: async () => {
           const p = nextData(await get(`https://www.laliga.com/partido/${m.slug}`, 'html')); const d = p && p.data; if (!d || !d.stats) return null;
-          const T = x => clean({ shots: n(x.total_scoring_att), sot: n(x.ontarget_scoring_att), fouls: n(x.fk_foul_lost), corners: n(x.won_corners), yellow: n(x.total_yel_card), red: n(x.total_red_card), offsides: n(x.total_offside) });
+          const T = x => clean({ shots: n(x.total_scoring_att) ?? 0, sot: n(x.ontarget_scoring_att) ?? 0, fouls: n(x.fk_foul_lost) ?? 0, corners: n(x.won_corners) ?? 0, yellow: n(x.total_yel_card) ?? 0, red: n(x.total_red_card) ?? 0, offsides: n(x.total_offside) ?? 0 }); // Opta leaves out the zeros
           const teams = { [String(m.home_team.id)]: T(d.stats.home || {}), [String(m.away_team.id)]: T(d.stats.away || {}) };
           // the official commentary (Spanish): shots, fouls and cards with their minute
           const com = (d.comments || []).filter(c => /remate|disparo|gol|falta|tarjeta|córner|corner/i.test(c.content || '')).map(c => ({ min: c.time, t: c.content }));

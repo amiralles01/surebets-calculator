@@ -3827,7 +3827,7 @@ body.np .ni[data-page="profit"],body.np .tab[data-tab="profit"],body.np .today-s
 <div id="claimModal" class="modal-ov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;align-items:center;justify-content:center">
   <div class="modal-inner" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;width:100%;max-width:560px;margin:16px;max-height:88vh;display:flex;flex-direction:column">
     <div style="font-size:15px;font-weight:700;margin-bottom:4px">Claims</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Stats bets (shots, shots on target, fouls, corners, cards) where the bookmaker's data source says lost and another one says won. Bet365 settles with Opta, Winamax with UEFA. Only Champions, Europa and Conference League for now.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Stats bets (shots, shots on target, fouls, corners, cards) where the bookmaker's data source says lost and another one says won. Bet365 settles with Opta, Winamax with the official website (UEFA, LaLiga, Premier, Serie A, Bundesliga, Ligue 1).</div>
     <div class="cl-list" id="cl-list"></div>
     <div style="display:flex;gap:9px;margin-top:12px"><button class="btn-s" id="cl-recheck" style="flex:1">Check again</button><button class="btn-s" id="cl-close" style="flex:1">Close</button></div>
   </div>
@@ -7547,7 +7547,7 @@ function renderPendTools(allVisible){
     <div class="seg pend-view" role="group" aria-label="View"><button class="seg-b${pendView==='compact'?' active':''}" data-pview="compact" title="Compact list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span>Compact</span></button><button class="seg-b${pendView==='full'?' active':''}" data-pview="full" title="Detailed cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="14" width="17" height="6" rx="2"/></svg><span>Detailed</span></button></div>
     <button class="promo-btn${promoPanelOpen?' on':''}${live?' live':''}" data-promo-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>Promos${live?` <span class="pd-n">${live}</span>`:''}</button>
     <button class="promo-btn ar-btn${arBusy?' busy':''}" id="arBtn" data-ar-check title="Look up the scores and mark the winning leg as soon as it's decided (winner, totals, handicaps, 1st set…)"${arBusy?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Check results</button>
-    <button class="promo-btn cl-btn${clBusy?' busy':''}" id="clBtn" data-cl-open-modal title="Stats bets where UEFA and Opta disagree in your favour: claim them with a ready-made email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 8h8M8 12h5"/></svg>Claims <span class="pd-n cl-n"${clCount()?'':' style="display:none"'}>${clCount()}</span></button>
+    <button class="promo-btn cl-btn${clBusy?' busy':''}" id="clBtn" data-cl-open-modal title="Stats bets where the official website and Opta disagree in your favour: claim them with a ready-made email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.5z"/><path d="M8 8h8M8 12h5"/></svg>Claims <span class="pd-n cl-n"${clCount()?'':' style="display:none"'}>${clCount()}</span></button>
     <button class="promo-btn af-btn${afKey()?' on':''}" data-af-key title="${afKey()?'API-Football key saved on this device — tap to change or remove it':'Add a free API-Football key so players\' shots (and corners, cards, shots in leagues ESPN has no stats for) are marked too'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2"/><path d="m16 7 3 3"/><path d="m19 4 2 2"/></svg>Stats key${afKey()?' ✓':''}</button>`;
 }
 document.getElementById('pendTools').addEventListener('click',e=>{
@@ -11612,13 +11612,23 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 //  UEFA's stats can't be read from a web page on another site (no CORS): a GitHub Action (tools/uefa-stats.mjs)
 //  saves them every 30 min to the stats-data branch, read here from raw.githubusercontent.com.
 // ══════════════════════════════════════════
-const CL_DATA='https://raw.githubusercontent.com/amiralles01/bankroll/stats-data/uefa/';
+const CL_DATA='https://raw.githubusercontent.com/amiralles01/bankroll/stats-data/';
+// the official sources saved by the GitHub Action: folder, ESPN league of each competition, how the email names it
+const CL_DIRS=['uefa','premier','laliga','seriea','bundesliga','ligue1'];
+const CL_OFF={'UEFA Champions League':['uefa.champions','UEFA','UEFA (estadísticas oficiales del partido en uefa.com)'],
+  'UEFA Europa League':['uefa.europa','UEFA','UEFA (estadísticas oficiales del partido en uefa.com)'],
+  'UEFA Conference League':['uefa.europa.conf','UEFA','UEFA (estadísticas oficiales del partido en uefa.com)'],
+  'Premier League':['eng.1','Premier League','la web oficial de la Premier League (premierleague.com)'],
+  'LaLiga':['esp.1','LaLiga','la web oficial de LaLiga (laliga.com)'],
+  'Serie A':['ita.1','Serie A','la web oficial de la Serie A (legaseriea.it)'],
+  'Bundesliga':['ger.1','Bundesliga','la web oficial de la Bundesliga (bundesliga.com, datos oficiales de la DFL)'],
+  'Ligue 1':['fra.1','Ligue 1','la web oficial de la Ligue 1 (ligue1.com)']};
+function clSrc(L){const o=CL_OFF[L.c.u.comp]||['','Web oficial','la web oficial de la competición'];
+  return {espn:{l:'Opta',full:'Opta (Stats Perform, datos publicados por ESPN)'},uefa:{l:o[1],full:o[2]}};}
 const CL_DAYS=10;          // bets from the last 10 days are checked
 const CL_EVERY_MIN=20;     // background check while Pending is open
-const CL_SRC={espn:{l:'Opta',full:'Opta (Stats Perform, datos publicados por ESPN)'},uefa:{l:'UEFA',full:'UEFA (estadísticas oficiales del partido en uefa.com)'}};
-// which data each bookmaker settles stats markets with (others: told by the result you saved)
+// which data each bookmaker settles stats markets with ('uefa' = the competition's official website: UEFA or the league's)
 const CL_HOUSE_SRC={bet365:'espn',winamax:'uefa'};
-const CL_ESPN_LG={'UEFA Champions League':'uefa.champions','UEFA Europa League':'uefa.europa','UEFA Conference League':'uefa.europa.conf'};
 const CL_UEFA_PATH={'UEFA Champions League':'uefachampionsleague','UEFA Europa League':'uefaeuropaleague','UEFA Conference League':'uefaconferenceleague'};
 const CL_STAT_ES={shots:'remates',sot:'remates a puerta',fouls:'faltas',corners:'córners',yellow:'tarjetas amarillas',cards:'tarjetas',offsides:'fueras de juego'};
 const CL_ESPN_P={shots:'SHOT',sot:'SOG',fouls:'FC',yellow:'YC'}; // ESPN roster stat per player
@@ -11779,16 +11789,17 @@ async function clScan(manual){
   try{
     const legs=clLegs();
     if(!legs.length){clList=[];if(manual)toast('No stats bets (shots, fouls, corners, cards…) in the last '+CL_DAYS+' days');return;}
-    const idx=await clGet(CL_DATA+'index.json',600000);
-    if(!idx){if(manual)toast("Couldn't load UEFA's stats ("+clErr+')');return;}
+    const all=await Promise.all(CL_DIRS.map(d=>clGet(CL_DATA+d+'/index.json',600000).then(j=>j&&j.matches?j.matches.map(m=>({...m,dir:d})):null)));
+    if(all.every(x=>!x)){if(manual)toast("Couldn't load the official stats ("+clErr+')');return;}
+    const idx={matches:all.flat().filter(Boolean)};
     const ctx=new Map(),out=[];
     for(const L of legs){
       const f=clUefaFind(L,idx.matches);if(!f)continue;
       const um=f.m;let c=ctx.get(um.id);
       if(c===undefined){
         c=null;
-        const u=await clGet(CL_DATA+'m/'+um.id+'.json',um.final?86400000:900000);
-        const lg=CL_ESPN_LG[um.comp];
+        const u=await clGet(CL_DATA+um.dir+'/m/'+um.id+'.json',um.final?86400000:900000);
+        const lg=(CL_OFF[um.comp]||[])[0];
         if(u&&lg){
           const best=new Map(),kd=Date.parse(um.kick);
           await arAsk(best,[[[['soccer','soccer/'+lg]],[...new Set([arDayKey(kd),arDayKey(kd+3*3600000)])]]],3600000);
@@ -11847,7 +11858,7 @@ function clRef(item){const m=String(item.notes||'').match(/\b(?:ref|id|cup[oó]n
 function clEmail(L){
   const s=L.s,u=L.c.u,day=new Date(L.c.um.kick).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
   const sel=`${s.over?'Más':'Menos'} de ${String(s.line).replace('.',',')}`;
-  const H=CL_SRC[L.hs],F=CL_SRC[L.fav],what=clWhoTxt(L),ref=clRef(L.item);
+  const SR=clSrc(L),H=SR[L.hs],F=SR[L.fav],what=clWhoTxt(L),ref=clRef(L.item);
   const match=`${u.home.name} vs ${u.away.name}`;
   const lines=[];
   lines.push('Hola,','',`Os escribo para pedir que reviséis la liquidación de mi apuesta en el mercado de ${what}:`,'');
@@ -11867,7 +11878,7 @@ function clEmail(L){
   }
   lines.push('',`Os pido que reviséis las imágenes de esas jugadas y que reliquidéis la apuesta como ${L.o[L.fav]==='win'?'ganada':'anulada'}${L.o[L.fav]==='win'?' (cobro de '+clFmtN(L.pay)+' €)':''}.`);
   lines.push('','Fuentes:');
-  if(L.fav==='uefa'||L.hs==='uefa'){const p=CL_UEFA_PATH[u.comp];lines.push(`· UEFA: https://www.uefa.com/${p||'uefachampionsleague'}/match/${u.id}/statistics/`);}
+  {const p=CL_UEFA_PATH[u.comp];lines.push(`· ${SR.uefa.l}: ${p?`https://www.uefa.com/${p}/match/${u.id}/statistics/`:u.url||''}`);}
   lines.push(`· Opta / ESPN: https://www.espn.com/soccer/match/_/gameId/${L.c.e.m.id}`);
   lines.push('','Gracias. Un saludo.');
   const subject=`Reclamación liquidación – ${match} (${day}) – ${what} ${sel}`;
@@ -11877,10 +11888,10 @@ function clMailOf(house){return ((D.claimMail||{})[bkKey(house)]||'').trim();}
 function clRender(){
   const box=document.getElementById('cl-list');
   const show=clList.filter(x=>!x.no);
-  if(clBusy&&!clList.length){box.innerHTML='<div class="cl-empty">Checking UEFA and Opta…</div>';return;}
-  if(!show.length){box.innerHTML=`<div class="cl-empty">${clErr?'Couldn\'t load the stats: '+esc(clErr):'Nothing to claim right now.'}<br><small>Checked: stats bets of the last ${CL_DAYS} days in Champions, Europa and Conference League (UEFA vs Opta).</small></div>`;return;}
+  if(clBusy&&!clList.length){box.innerHTML='<div class="cl-empty">Checking the official stats and Opta…</div>';return;}
+  if(!show.length){box.innerHTML=`<div class="cl-empty">${clErr?'Couldn\'t load the stats: '+esc(clErr):'Nothing to claim right now.'}<br><small>Checked: stats bets of the last ${CL_DAYS} days in Champions, Europa, Conference League, Premier, LaLiga, Serie A, Bundesliga and Ligue 1 (official website vs Opta).</small></div>`;return;}
   box.innerHTML=show.map((L,i)=>{
-    const k=clList.indexOf(L),m=clEmail(L),H=CL_SRC[L.hs],F=CL_SRC[L.fav],mail=clMailOf(L.house);
+    const k=clList.indexOf(L),m=clEmail(L),SR=clSrc(L),H=SR[L.hs],F=SR[L.fav],mail=clMailOf(L.house);
     const diff=L.diffs.map(d=>`<li><b>${esc(d.name)}</b> ${F.l} ${d[L.fav]} · ${H.l} ${d[L.hs]}${d.acts.length?'<small>'+d.acts.map(a=>esc(a.min+' '+a.es)).join(' · ')+'</small>':''}</li>`).join('');
     return `<div class="cl-card${L.sent?' sent':''}">
       <div class="cl-top"><b>${esc(L.house||'?')}</b><span>${esc(L.ev)}</span>${L.sent?'<em class="cl-sent">Claim sent</em>':''}</div>
@@ -11910,7 +11921,7 @@ document.getElementById('claimModal').addEventListener('click',async e=>{
     location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;return;}
   if((L=g('data-cl-sent'))){
     clMark(L,'clSent',true);L.sent=true;
-    const it=L.item;if(!flagOf(it)){it.flag={r:'claim',note:'Reclamación '+CL_SRC[L.fav].l+' vs '+CL_SRC[L.hs].l,at:Date.now()};if(L.kind==='sb')it.flag.leg=L.li;}
+    const it=L.item;if(!flagOf(it)){it.flag={r:'claim',note:'Reclamación '+clSrc(L)[L.fav].l+' vs '+clSrc(L)[L.hs].l,at:Date.now()};if(L.kind==='sb')it.flag.leg=L.li;}
     save();clRender();clBtnState();renderPendientes();toast('Marked as sent · the bet is flagged "Claim sent"');return;}
   if((L=g('data-cl-unsent'))){clMark(L,'clSent',false);L.sent=false;save();clRender();clBtnState();return;}
   if((L=g('data-cl-no'))){clMark(L,'clNo',true);L.no=true;save();clRender();clBtnState();
