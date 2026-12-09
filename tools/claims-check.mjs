@@ -52,7 +52,8 @@ async function claimsOf(browser, port, D) {
     Object.assign(D, d); try { ensureShape(); } catch (e) {}
     for (let i = 0; i < 120 && clBusy; i++) await new Promise(r => setTimeout(r, 500));
     clLast = 0; await clScan(false);
-    return { err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
+    const all = clList.length, hid = clList.filter(L => L.no || L.sent).length, legs = clLegs().length;
+    return { legs, all, hid, err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
       return { key: L.key, house: L.house, ev: L.ev, pick: L.pickTxt, comp: L.c.u.comp, gain: L.gain, won: L.o[L.fav] === 'win',
         hs: S[L.hs].l, hv: L.v[L.hs], fs: S[L.fav].l, fv: L.v[L.fav], diffs: L.diffs.map(x => `${x.name}: ${S[L.fav].l} ${x[L.fav]} · ${S[L.hs].l} ${x[L.hs]}`), subject: m.subject, body: m.body, mail: clMailOf(L.house) }; }) };
   }, D);
@@ -79,7 +80,7 @@ async function main() {
       }
       const r = await claimsOf(browser, port, D);
       const sent = bot.sent || {}, fresh = r.list.filter(x => !sent[x.key]);
-      console.log(`claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error)' : ''}`);
+      console.log(`bets ${D.bets?.length || 0}/${D.normals?.length || 0}, stats legs ${r.legs}, found ${r.all} (${r.hid} sent/dismissed in the app) → claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error: ' + r.err.slice(0, 80) + ')' : ''}`);
       for (const x of fresh) {
         const head = `🧾 RECLAMACIÓN · ${x.house}\n${x.ev} (${x.comp})\n${x.pick}\n\n${x.hs}: ${x.hv} → perdida\n${x.fs}: ${x.fv} → ${x.won ? 'ganada' : 'nula'}\nTe pueden pagar: +${x.gain.toFixed(2).replace('.', ',')} €` +
           (x.diffs.length ? `\n\n${x.diffs.join('\n')}` : '') + `\n\nPara: ${x.mail || '(pon el correo de ' + x.house + ' en Claims)'}\nAsunto: ${x.subject}`;
