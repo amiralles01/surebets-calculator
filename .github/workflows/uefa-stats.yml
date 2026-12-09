@@ -1,6 +1,6 @@
-name: UEFA match stats
-# Saves UEFA's official stats of Champions / Europa / Conference League matches to the stats-data branch,
-# for the app's claims check (UEFA vs ESPN-Opta). Runs every 30 minutes; nothing is committed when nothing changed.
+name: Match stats (UEFA + leagues)
+# Saves the official stats of UEFA competitions and of the Premier, LaLiga, Serie A, Bundesliga and Ligue 1 websites
+# to the stats-data branch, for the app's claims check (official website vs ESPN-Opta). Runs every 30 minutes; nothing is committed when nothing changed.
 on:
   schedule:
     - cron: '7,37 * * * *'
@@ -26,8 +26,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Collect
+      - name: Collect UEFA
         run: node app/tools/uefa-stats.mjs data
+      - name: Collect league websites
+        run: node app/tools/league-stats.mjs data
       - name: Commit if anything changed
         run: |
           cd data
