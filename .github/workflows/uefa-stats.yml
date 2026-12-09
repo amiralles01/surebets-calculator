@@ -1,13 +1,10 @@
 name: Match stats (UEFA + leagues)
-# Saves UEFA's official stats of Champions / Europa / Conference League matches to the stats-data branch,
-# for the app's claims check (UEFA vs ESPN-Opta). Runs every 30 minutes; nothing is committed when nothing changed.
+# Saves the official stats of UEFA competitions and of the Premier, LaLiga, Serie A, Bundesliga and Ligue 1 websites
+# to the stats-data branch, for the app's claims check (official website vs ESPN-Opta). Runs every 30 minutes; nothing is committed when nothing changed.
 on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-7073tl]
-    paths: [tools/*.mjs, .github/workflows/uefa-stats.yml]
 permissions:
   contents: write
 concurrency:
