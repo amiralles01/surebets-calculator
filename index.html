@@ -5257,6 +5257,9 @@ function fillSelMatchDl(){
   dl.innerHTML=out.slice(0,80).map(e=>`<option value="${esc(e)}">`).join('');
 }
 document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('sel-m'))fillSelMatchDl();});
+// What a normal bet loses: never positive (a pasted JSON with potentialLoss:5 used to add +5 € on Lost); freebets lose nothing
+function nmLoss(n){if(n.type==='Freebet')return 0;const v=n.potentialLoss!=null&&n.potentialLoss!==''&&isFinite(+n.potentialLoss)?+n.potentialLoss:+(n.stake||0);return v?-Math.abs(v):0;}
+function nmFixSigns(n){if(n&&typeof n==='object'&&n.potentialLoss!=null)n.potentialLoss=nmLoss(n);return n;}
 function nmPayOdd(n){return isCombi(n)?comboPay(n.house,n.selections,n.odd):payOdd(n.house,n.odd);}
 function legPay(l){return l.sels&&l.sels.length?comboPay(l.house,l.sels,l.odd):payOdd(l.house,l.odd);}
 function legFrac(o){return o.sels&&o.sels.length?'':fractionLabel(o.house,o.odd);}
@@ -6159,7 +6162,7 @@ function renderNormals(filter=''){
     let pnlHtml;
     if(isPending){
       const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
-      const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+      const loss=nmLoss(n);
       pnlHtml=`<div class="pend-preview">If it wins: <span class="pend-preview-pos">+${fmt(win)} €</span><br>If it loses: <span class="pend-preview-neg">${fmt(loss)} €</span></div>`;
     }else{
       const p=n.profit||0,s=p>0?'+':'',pCls=p>0?'pos':p<0?'neg':'zer';
@@ -6814,7 +6817,7 @@ function importManual(data){
 
   let addedBets=0,addedNormals=0;
   if(betsArr){const before=D.bets.length;D.bets=mergeById(D.bets,betsArr);addedBets=D.bets.length-before;}
-  if(normalsArr){const before=D.normals.length;D.normals=mergeById(D.normals,normalsArr);addedNormals=D.normals.length-before;}
+  if(normalsArr){normalsArr.forEach(nmFixSigns);const before=D.normals.length;D.normals=mergeById(D.normals,normalsArr);addedNormals=D.normals.length-before;}
 
   try{
         save();
@@ -7031,7 +7034,7 @@ function resolveNormal(n,status){
   if(n.cashOut!=null&&(status==='won'||status==='lost')){refundSync(n,true);return;} // cashed out: keep manual profit
   if(status==='pending'||status==='anulada')delete n.cashOut;
   if(status==='won')n.profit=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
-  else if(status==='lost')n.profit=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+  else if(status==='lost')n.profit=nmLoss(n);
   else n.profit=0; // anulada o vuelta a pendiente
   refundSync(n,true);
   if(status==='lost'&&n.refund&&n.refund.done&&n.refund.done.kind==='cash')n.profit=cents(n.profit+n.refund.done.amt); // cash back: the loss is smaller
@@ -7705,7 +7708,7 @@ function pendCompactHtml(kind,item,tw){
   }
   const n=item;const pr=itemPromo('nm',n);
   const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
-  const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+  const loss=nmLoss(n);
   return `<div class="pc-row nm${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
     ${pendTimeHtml(n,withDate,'nm')}
     <div class="pc-ev"><span class="pc-ttl"><b>${esc(n.event)}</b> ${nmPill(n)}${promoTag(pr)}</span>${n.pick?`<span class="pc-mline">${mktChip(n.pick)}</span>`:''}${selsCheck(n,'pc-mline')}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n,true)}<span class="pc-sub"><span class="pc-nmh${pr?' promo':''}"><mark>${esc(n.house||'No bookmaker')}</mark> @ <mark>${nmOddHtml(n)}</mark></span> · ${fmt(n.stake||0)} €</span>${pendNoteLine('nm',n)}${flagTag('nm',n)}</div>
@@ -7763,7 +7766,7 @@ function pendBoardRow(kind,item,tw){
     const b=item,n=Math.max((b.legs||[]).length+(b.mid?1:0),1);
     legs=`<div class="pb-legs" style="--n:${n}">${pendSbLegs(b,itemPromos('sb',b))}</div>`;p=pendSbProfit(b);
   }else{
-    const n=item,win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+    const n=item,win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=nmLoss(n);
     legs=`<div class="pb-legs pb-nm"><span class="pb-slip${pr?' promo':''}" style="--bk:${bkBrand(n.house)}"><span class="pc-h"><mark>${esc(n.house||'No bookmaker')}</mark></span><span class="pb-slip-n">${fmt(n.stake||0)} € @ <b>${nmOddHtml(n)}</b></span></span>${pendMarkBtns(n,'')}</div>`;
     p=n.pendMark==='lost'?loss:n.pendMark==='anulada'?0:win;tip=`If it wins +${fmt(win)} € · if it loses ${fmt(loss)} €`;
   }
@@ -7818,7 +7821,7 @@ function pendStacks(group){
   return out;
 }
 function nmShownProfit(n){
-  const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+  const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2)),loss=nmLoss(n);
   return {win,loss,p:n.pendMark==='lost'?loss:n.pendMark==='anulada'?0:win};
 }
 function pendStackHtml(st,tw){
@@ -8140,7 +8143,7 @@ function renderPendientesInner(){
     const n=item;
     const pr=itemPromo('nm',n);
     const win=n.potentialWin!=null?n.potentialWin:+(((n.stake||0)*((n.odd||1)-1)).toFixed(2));
-    const loss=n.potentialLoss!=null?n.potentialLoss:(n.type==='Freebet'?0:-(n.stake||0));
+    const loss=nmLoss(n);
     return`<div class="pend-item${lvIsLive(n)?' lv-on':''}${n.pendMark!=null?' marked':''}${pr?' promo':''}"${pr?` style="--hl:${pr.color}"`:''}>
       <div class="pend-left">
         <div class="pend-ev">${esc(n.event)} ${nmPill(n)}${promoTag(pr)}${lvSlot('nm',n)}${mxBtn('nm',n)}${lkChip('nm',n)}${arLine(n)}</div>${n.pick?`<div class="sb-sub">${mktChip(n.pick)}</div>`:''}${selsCheck(n,'sb-sub')}
