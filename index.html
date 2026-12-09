@@ -11812,8 +11812,10 @@ async function clScan(manual){
       const o={espn:clOutcome(L.s,v.espn),uefa:clOutcome(L.s,v.uefa)};
       if(o.espn===o.uefa)continue;
       // the bookmaker's own source: known, or the one that matches the result you saved (lost)
-      let hs=CL_HOUSE_SRC[bkKey(L.house)];
-      if(!hs){if(!L.lost)continue;hs=o.espn==='lose'?'espn':o.uefa==='lose'?'uefa':null;if(!hs)continue;}
+      // settled as lost: the source that says lost is the one it was settled with. Still pending: the bookmaker's
+      // usual source (Bet365 Opta, Winamax UEFA) — not always right, so a leg saved as won is never proposed
+      let hs=L.lost?(o.espn==='lose'?'espn':o.uefa==='lose'?'uefa':null):CL_HOUSE_SRC[bkKey(L.house)];
+      if(!hs)continue;
       const fav=hs==='espn'?'uefa':'espn';
       if(o[hs]!=='lose'||o[fav]==='lose')continue;
       const gain=o[fav]==='win'?L.pay:(L.free?0:L.stake);
