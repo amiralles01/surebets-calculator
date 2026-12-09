@@ -1,0 +1,42 @@
+name: UEFA match stats
+# Saves UEFA's official stats of Champions / Europa / Conference League matches to the stats-data branch,
+# for the app's claims check (UEFA vs ESPN-Opta). Runs every 30 minutes; nothing is committed when nothing changed.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-7073tl]
+    paths: [tools/uefa-stats.mjs, .github/workflows/uefa-stats.yml]
+permissions:
+  contents: write
+concurrency:
+  group: uefa-stats
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+          sparse-checkout: tools
+      - name: Check out the data branch (or start it)
+        run: |
+          git clone --depth 1 --branch stats-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data \
+          || (mkdir data && cd data && git init -q -b stats-data && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git")
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Collect
+        run: node app/tools/uefa-stats.mjs data
+      - name: Commit if anything changed
+        run: |
+          cd data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "UEFA stats $(date -u +%FT%TZ)"
+          git push -q origin HEAD:stats-data
