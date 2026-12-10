@@ -26,6 +26,8 @@ const tg = async (method, body) => {
 };
 const say = (chat, text) => tg('sendMessage', { chat_id: chat, text });
 
+// support addresses you gave (same as CL_MAIL_DEFAULT in index.html); one typed in Claims wins
+const MAIL_DEFAULT = {bet365:'support-lat@customerservices365.com',winamax:'soporte@winamax.es'};
 // the claim key is in the app's item lists: 'sb:<id>:l<n>' / 'nm:<id>' / 'nm:<id>:s<n>'
 function appMarked(D, key, field) {
   const [kind, id] = key.split(':');
@@ -66,7 +68,7 @@ async function main() {
     if (act !== 'send') continue;
     const D = (await b.ref.collection('app').doc('data').get()).data() || {};
     if (appMarked(D, key, 'clSent')) { await say(chat, `ℹ️ ${c.house} · ${c.ev}: ya la marcaste como enviada en la app, no la mando otra vez.`); await gone(); n.skipped++; continue; }
-    const to = ((D.claimMail || {})[c.bk] || c.to || '').trim();
+    const to = ((D.claimMail || {})[c.bk] || c.to || MAIL_DEFAULT[c.bk] || '').trim();
     const ac = mailerOf(c.bk);
     if (!ac) { await say(chat, `⚠️ Falta configurar el Gmail ${isOne(c.bk) ? 'de Bet365 (GMAIL_USER y GMAIL_APP_PASSWORD)' : 'del resto de casas (GMAIL2_USER y GMAIL2_APP_PASSWORD)'} en GitHub. No se ha enviado nada.`); continue; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { await say(chat, `⚠️ Falta el correo de soporte de ${c.house}: ponlo en Bankroll → Claims (campo "To") y vuelve a pulsar 📧 Enviar.`); continue; }
