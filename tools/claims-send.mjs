@@ -27,7 +27,7 @@ const tg = async (method, body) => {
 const say = (chat, text) => tg('sendMessage', { chat_id: chat, text });
 
 // support addresses you gave (same as CL_MAIL_DEFAULT in index.html); one typed in Claims wins
-const MAIL_DEFAULT = {bet365:'support-lat@customerservices365.com',winamax:'soporte@winamax.es'};
+const MAIL_DEFAULT = {bet365:'support-lat@customerservices365.com',winamax:'soporte@winamax.es',paf:'clientes@paf.es'};
 // the claim key is in the app's item lists: 'sb:<id>:l<n>' / 'nm:<id>' / 'nm:<id>:s<n>'
 function appMarked(D, key, field) {
   const [kind, id] = key.split(':');
