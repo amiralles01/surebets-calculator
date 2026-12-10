@@ -10,12 +10,13 @@ import nodemailer from 'nodemailer';
 
 const KEY = process.env.FIREBASE_KEY, TOKEN = process.env.TELEGRAM_TOKEN;
 // two Gmail accounts: each claim leaves from the one you're registered with at that bookmaker
-// (CLAIM_FROM2 = bookmakers on the 2nd account, e.g. "bet365"; the rest use the 1st)
+// (CLAIM_FROM1 = bookmakers on the 1st account, GMAIL_*, default "bet365"; the rest use the 2nd, GMAIL2_*)
 const acct = n => { const u = (process.env['GMAIL' + n + '_USER'] || '').trim(), p = (process.env['GMAIL' + n + '_APP_PASSWORD'] || '').replace(/\s+/g, '');
   return u && p ? { user: u, t: nodemailer.createTransport(process.env.CLAIMS_TEST_MAIL ? { jsonTransport: true } : { service: 'gmail', auth: { user: u, pass: p } }) } : null; };
 const ACC = { 1: acct(''), 2: acct('2') };
-const FROM2 = new Set((process.env.CLAIM_FROM2 || 'bet365').toLowerCase().split(/[\s,;]+/).filter(Boolean));
-const mailerOf = bk => FROM2.has(String(bk || '').toLowerCase()) ? ACC[2] : ACC[1];
+const FROM1 = new Set((process.env.CLAIM_FROM1 || 'bet365').toLowerCase().split(/[\s,;]+/).filter(Boolean));
+const isOne = bk => FROM1.has(String(bk || '').toLowerCase());
+const mailerOf = bk => isOne(bk) ? ACC[1] : ACC[2];
 if (!KEY || !TOKEN) { console.log('FIREBASE_KEY or TELEGRAM_TOKEN not set: skipping'); process.exit(0); }
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(KEY)) });
 const db = admin.firestore(), FP = admin.firestore.FieldPath;
@@ -67,7 +68,7 @@ async function main() {
     if (appMarked(D, key, 'clSent')) { await say(chat, `ℹ️ ${c.house} · ${c.ev}: ya la marcaste como enviada en la app, no la mando otra vez.`); await gone(); n.skipped++; continue; }
     const to = ((D.claimMail || {})[c.bk] || c.to || '').trim();
     const ac = mailerOf(c.bk);
-    if (!ac) { await say(chat, `⚠️ Falta configurar el Gmail ${FROM2.has(String(c.bk).toLowerCase()) ? 'secundario (GMAIL2_USER y GMAIL2_APP_PASSWORD)' : 'principal (GMAIL_USER y GMAIL_APP_PASSWORD)'} en GitHub. No se ha enviado nada.`); continue; }
+    if (!ac) { await say(chat, `⚠️ Falta configurar el Gmail ${isOne(c.bk) ? 'de Bet365 (GMAIL_USER y GMAIL_APP_PASSWORD)' : 'del resto de casas (GMAIL2_USER y GMAIL2_APP_PASSWORD)'} en GitHub. No se ha enviado nada.`); continue; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { await say(chat, `⚠️ Falta el correo de soporte de ${c.house}: ponlo en Bankroll → Claims (campo "To") y vuelve a pulsar 📧 Enviar.`); continue; }
     // written first: if anything below fails, it is never sent twice
     const rec = { at: new Date().toISOString(), to, from: ac === ACC[2] ? 2 : 1 };

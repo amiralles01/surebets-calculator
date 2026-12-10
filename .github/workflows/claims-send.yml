@@ -29,7 +29,7 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           GMAIL2_USER: ${{ secrets.GMAIL2_USER }}
           GMAIL2_APP_PASSWORD: ${{ secrets.GMAIL2_APP_PASSWORD }}
-          CLAIM_FROM2: ${{ vars.CLAIM_FROM2 || 'bet365' }}
+          CLAIM_FROM1: ${{ vars.CLAIM_FROM1 || 'bet365' }}
         run: |
           cd tools
           npm i --no-save --no-audit --no-fund --silent firebase-admin@12 nodemailer@6
