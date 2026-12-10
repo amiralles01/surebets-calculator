@@ -11841,6 +11841,7 @@ async function clScan(manual){
         sent:(L.item.clSent||[]).includes(L.key),no:(L.item.clNo||[]).includes(L.key)});
     }
     clList=out;
+    try{await clBotSync();}catch(e){}
     const n=clList.filter(x=>!x.no&&!x.sent).length;
     if(manual)toast(n?`${n} bet${n===1?'':'s'} to claim — the sources disagree in your favour`:'Nothing to claim: no stats bet where the sources disagree in your favour');
   }finally{clBusy=false;clLast=Date.now();clBtnState();if(document.getElementById('claimModal').style.display==='flex')clRender();}
@@ -11890,7 +11891,22 @@ function clEmail(L){
   const subject=`Reclamación liquidación – ${match} (${day}) – ${what} ${sel}`;
   return {subject,body:lines.join('\n')};
 }
-function clMailOf(house){return ((D.claimMail||{})[bkKey(house)]||'').trim();}
+// support addresses you gave; the one typed in Claims wins
+const CL_MAIL_DEFAULT={};
+function clMailOf(house){const k=bkKey(house);return ((D.claimMail||{})[k]||CL_MAIL_DEFAULT[k]||'').trim();}
+// claims sent / hidden from the Telegram buttons → same as Mark sent / Hide here (once per claim)
+async function clBotSync(){
+  if(typeof window.clBotDoc!=='function')return;
+  const b=await window.clBotDoc();if(!b)return;
+  let ch=0;
+  for(const L of clList){
+    const m=(b.mailed||{})[L.key],h=(b.hidden||{})[L.key];
+    if(m&&!L.sent){clMark(L,'clSent',true);L.sent=true;clLogAdd(L);const x=D.claimLog[0];x.to=m.to||x.to;x.at=Date.parse(m.at)||x.at;x.tg=1;
+      const it=L.item;if(!flagOf(it)){it.flag={r:'claim',note:'Reclamación '+clSrc(L)[L.fav].l+' vs '+clSrc(L)[L.hs].l,at:Date.now()};if(L.kind==='sb')it.flag.leg=L.li;}ch++;}
+    else if(h&&!m&&!L.no&&!L.sent){clMark(L,'clNo',true);L.no=true;ch++;}
+  }
+  if(ch){save();clBtnState();try{renderPendientes();}catch(e){}}
+}
 function clRender(){
   const box=document.getElementById('cl-list');
   const show=clList.filter(x=>!x.no&&!x.sent);
@@ -13785,6 +13801,8 @@ function emailToPath(email) {
   // ── Sync (see "Cloud layout" and "Sync" above) ──
   let userPath = null;                 // users/{email}/app
   const partRef = k => doc(dbFs, 'users', userPath, 'app', k);
+  // the Claims Telegram bot's own doc: claims mailed / hidden from its buttons
+  window.clBotDoc = async () => { try { const s = await getDoc(partRef('claims-bot')); return s.exists() ? s.data() : null; } catch (e) { return null; } };
   let B = syncBase();
   let arcOff = false;                  // the rules don't allow archive documents: everything stays in the main one
   let flight = null;                   // the save on its way: {ops, seq}

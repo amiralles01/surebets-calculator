@@ -1,7 +1,8 @@
 // Claims, 24 h: reads your Bankroll bets from Firestore (service-account key in the FIREBASE_KEY secret), runs the
 // app's own Claims check in a headless browser (the same code as the Claims button) and sends each NEW claim to
 // Telegram (TELEGRAM_TOKEN secret) with its ready-made email. Read-only on your bets: the only thing it writes is
-// its own doc users/<you>/app/claims-bot (the Telegram chat and the claims already sent), which the app never reads.
+// its own doc users/<you>/app/claims-bot (the Telegram chat, the claims already posted with their email, and the ones
+// mailed from the Telegram button by tools/claims-send.mjs — the app reads 'mailed' to log them as sent).
 // Nothing about your bets is printed: this repository's Actions logs are public.
 // Usage: node tools/claims-check.mjs <path to index.html>
 import fs from 'node:fs';
@@ -67,7 +68,7 @@ async function claimsOf(browser, port, D) {
     const all = clList.length, hid = clList.filter(L => L.no || L.sent).length, legs = clLegs().length;
     return { done: clList.filter(L => L.no || L.sent).map(L => L.key), diag: { finds, hits, net }, legs, all, hid, err: clErr, list: clList.filter(L => !L.no && !L.sent).map(L => { const S = clSrc(L), m = clEmail(L);
       return { key: L.key, house: L.house, ev: L.ev, pick: L.pickTxt, comp: L.c.u.comp, gain: L.gain, won: L.o[L.fav] === 'win',
-        hs: S[L.hs].l, hv: L.v[L.hs], fs: S[L.fav].l, fv: L.v[L.fav], diffs: L.diffs.map(x => `${x.name}: ${S[L.fav].l} ${x[L.fav]} · ${S[L.hs].l} ${x[L.hs]}`), subject: m.subject, body: m.body, mail: clMailOf(L.house) }; }) };
+        hs: S[L.hs].l, hv: L.v[L.hs], fs: S[L.fav].l, fv: L.v[L.fav], diffs: L.diffs.map(x => `${x.name}: ${S[L.fav].l} ${x[L.fav]} · ${S[L.hs].l} ${x[L.hs]}`), subject: m.subject, body: m.body, mail: clMailOf(L.house), bk: bkKey(L.house) }; }) };
   }, D);
   await ctx.close();
   return out;
@@ -83,27 +84,25 @@ async function main() {
       const botRef = ref.collection('app').doc('claims-bot');
       const bot = (await botRef.get()).data() || {};
       // the Telegram chat: the channel / chat where "claims" was written to the bot
-      if (!bot.chat) {
-        const u = await tg('getUpdates', { allowed_updates: ['message', 'channel_post'] });
-        const hit = (u.result || []).map(x => x.channel_post || x.message).filter(m => m && /^\s*\/?claims\b/i.test(m.text || '')).pop();
-        if (hit) { bot.chat = hit.chat.id; await botRef.set({ chat: bot.chat }, { merge: true });
-          await tg('sendMessage', { chat_id: bot.chat, text: '✅ Reclamaciones conectado. Aquí te llegará cada apuesta que se pueda reclamar (se revisa cada 30 min).' }); }
-        else { console.log('no Telegram chat yet: write "claims" in the channel where the bot is admin'); continue; }
-      }
+      // the Telegram chat is found by tools/claims-send.mjs (every 5 min) when "claims" is written to the bot
+      if (!bot.chat) { console.log('no Telegram chat yet: write "claims" to the bot'); continue; }
+      const mailed = bot.mailed || {};
       const r = await claimsOf(browser, port, D);
-      const sent = bot.sent || {}, fresh = r.list.filter(x => !sent[x.key]);
+      const sent = bot.sent || {}, fresh = r.list.filter(x => !mailed[x.key] && (!sent[x.key] || typeof sent[x.key] !== 'object'));
       console.log(JSON.stringify({ ...r.diag, espnNode: ESPN })); console.log(`bets ${D.bets?.length || 0}/${D.normals?.length || 0}, stats legs ${r.legs}, found ${r.all} (${r.hid} sent/dismissed in the app) → claims: ${r.list.length} open, ${fresh.length} new${r.err ? ' (data error: ' + r.err.slice(0, 80) + ')' : ''}`);
       for (const x of fresh) {
         const head = `🧾 RECLAMACIÓN · ${x.house}\n${x.ev} (${x.comp})\n${x.pick}\n\n${x.hs}: ${x.hv} → perdida\n${x.fs}: ${x.fv} → ${x.won ? 'ganada' : 'nula'}\nTe pueden pagar: +${x.gain.toFixed(2).replace('.', ',')} €` +
           (x.diffs.length ? `\n\n${x.diffs.join('\n')}` : '') + `\n\nPara: ${x.mail || '(pon el correo de ' + x.house + ' en Claims)'}\nAsunto: ${x.subject}`;
         const a = await tg('sendMessage', { chat_id: bot.chat, text: head.slice(0, 4000) });
-        const b = await tg('sendMessage', { chat_id: bot.chat, text: x.body.slice(0, 4000) });
-        if (a.ok && b.ok) sent[x.key] = { at: new Date().toISOString(), m: [a.result.message_id, b.result.message_id] };
+        const b = await tg('sendMessage', { chat_id: bot.chat, text: x.body.slice(0, 4000),
+          reply_markup: { inline_keyboard: [[{ text: '📧 Enviar a ' + x.house, callback_data: 'send|' + x.key }, { text: '🙈 Descartar', callback_data: 'hide|' + x.key }]] } });
+        if (a.ok && b.ok) sent[x.key] = { at: new Date().toISOString(), m: [a.result.message_id, b.result.message_id],
+          house: x.house, bk: x.bk, to: x.mail || '', subject: x.subject, body: x.body, ev: x.ev, pick: x.pick, gain: x.gain, src: `${x.hs} ${x.hv} · ${x.fs} ${x.fv}` };
       }
       // marked sent or hidden in the app: take its messages out of Telegram (bots can delete their own for 48 h)
       let gone = 0;
       for (const k of r.done) {
-        const e = sent[k]; if (!e || typeof e !== 'object' || !e.m || e.del) continue;
+        const e = sent[k]; if (!e || typeof e !== 'object' || !e.m || e.del || mailed[k] || e.gone) continue;
         for (const id of e.m) await tg('deleteMessage', { chat_id: bot.chat, message_id: id });
         e.del = new Date().toISOString(); gone++;
       }
@@ -111,7 +110,8 @@ async function main() {
       // forget claims of bets that left the 10-day window
       const open = new Set(r.list.map(x => x.key));
       for (const k of Object.keys(sent)) if (!open.has(k) && Date.now() - Date.parse(typeof sent[k] === 'object' ? sent[k].at : sent[k]) > 15 * 864e5) delete sent[k];
-      await botRef.set({ chat: bot.chat, sent, checkedAt: new Date().toISOString() });
+      // only these fields: claims-send.mjs writes 'mailed' / 'hidden' / 'offset' at the same time
+      await botRef.set({ sent, checkedAt: new Date().toISOString() }, { mergeFields: ['sent', 'checkedAt'] });
     }
   } finally { await browser.close(); server.close(); }
 }

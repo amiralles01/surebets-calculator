@@ -1,0 +1,36 @@
+name: Claims (Telegram buttons)
+# Every 5 min: handles the 📧 Enviar / 🙈 Descartar buttons of the Claims bot (tools/claims-send.mjs).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+concurrency: { group: claims-send, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HAS_KEYS: ${{ secrets.FIREBASE_KEY != '' && secrets.TELEGRAM_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.HAS_KEYS == 'true'
+        with: { sparse-checkout: tools }
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEYS == 'true'
+        with: { node-version: 20 }
+      - name: Telegram buttons
+        if: env.HAS_KEYS == 'true'
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL2_USER: ${{ secrets.GMAIL2_USER }}
+          GMAIL2_APP_PASSWORD: ${{ secrets.GMAIL2_APP_PASSWORD }}
+          CLAIM_FROM2: ${{ vars.CLAIM_FROM2 || 'bet365' }}
+        run: |
+          cd tools
+          npm i --no-save --no-audit --no-fund --silent firebase-admin@12 nodemailer@6
+          node claims-send.mjs
