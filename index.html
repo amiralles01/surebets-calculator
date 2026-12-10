@@ -11892,7 +11892,7 @@ function clEmail(L){
   return {subject,body:lines.join('\n')};
 }
 // support addresses you gave; the one typed in Claims wins
-const CL_MAIL_DEFAULT={bet365:'support-lat@customerservices365.com',winamax:'soporte@winamax.es',paf:'clientes@paf.es'};
+const CL_MAIL_DEFAULT={bet365:'support-lat@customerservices365.com',winamax:'soporte@winamax.es',paf:'clientes@paf.es',speedybet:'clientes@speedybet.es'};
 function clMailOf(house){const k=bkKey(house);return ((D.claimMail||{})[k]||CL_MAIL_DEFAULT[k]||'').trim();}
 // claims sent / hidden from the Telegram buttons → same as Mark sent / Hide here (once per claim)
 async function clBotSync(){
