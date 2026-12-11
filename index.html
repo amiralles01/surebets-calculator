@@ -2828,6 +2828,45 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .thc-yr button:disabled{opacity:.3;cursor:default}
 .thc-x{display:flex;gap:6px;margin-top:6px}.thc-x span{flex:1;text-align:center;font-size:11px;color:var(--pitch-muted,rgba(255,255,255,.6))}
 .thc-x span.cur{color:#fff;font-weight:700}
+#brHero{margin-bottom:14px}
+.sc-br{cursor:pointer}
+.sc-br .sv2{color:var(--green)}
+.br-hero{cursor:pointer;padding:22px 26px 18px!important}
+.br-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.br-top>div{min-width:0}
+.br-more-m{display:none}
+.br-hero .br-val{color:#fff;font-size:52px}
+.br-hero .th-real{margin-bottom:12px}
+.br-more{flex:none;font-size:12px;font-weight:700;color:var(--ball,#F4C53D);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.br-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.1);gap:2px}
+.br-bar i{display:block;height:100%;min-width:3px}
+.br-leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:11px;font-size:12px;color:rgba(255,255,255,.72)}
+.br-leg span{display:inline-flex;align-items:center;gap:6px}
+.br-leg .pc-dot,.brx-sum .pc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.br-leg b{color:#fff;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.br-leg b.neg{color:#FFB4A6}
+.br-cred{margin-top:9px;font-size:11.5px;color:rgba(255,255,255,.55)}
+.br-body{overflow:auto;min-height:0}
+.brx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.brx-sum>div{position:relative;border:1px solid var(--border);border-radius:12px;padding:9px 11px 9px 14px;overflow:hidden;background:var(--raised)}
+.brx-sum>div::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.brx-sum small{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.brx-sum b{display:block;font-size:17px;font-family:var(--mono);margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.brx-sum em{font-style:normal;font-size:10.5px;color:var(--faint)}
+.br-r{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border)}
+.br-rl{flex:1;min-width:0}
+.br-rl b{font-size:14px}
+.br-rl small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.br-tag{font-style:normal;font-size:10px;font-weight:700;color:#3D6FD6;background:rgba(91,141,239,.14);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.br-rbar{display:flex;height:6px;border-radius:999px;overflow:hidden;margin-top:6px;background:var(--border);gap:1px}
+.br-rbar i{display:block;height:100%}
+.br-rv{font-family:var(--mono);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.br-rv.neg{color:var(--red)}
+.br-zero{font-size:12px;color:var(--faint);padding:9px 2px}
+.brx-tot{border-top:2px solid var(--text);display:flex;justify-content:space-between;align-items:baseline;padding:12px 2px 4px;font-weight:800}
+.brx-tot b{font-family:var(--mono);font-size:18px}
+.brx-note{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:6px}
+@media(max-width:600px){.br-hero{padding:18px 18px 16px!important}.br-hero .br-val{font-size:clamp(32px,10vw,40px)}.br-top .br-more{display:none}.br-more-m{display:block;text-align:center;margin-top:12px;padding:8px}.br-leg{gap:6px 12px}}
 .total-hero .th-sub{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:22px}
 .total-hero .th-sub-item{position:relative;overflow:hidden;min-width:0;padding:10px 14px 11px}
 .total-hero .th-sub-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
@@ -3859,6 +3898,15 @@ body.np .ni[data-page="profit"],body.np .tab[data-tab="profit"],body.np .today-s
   </div>
 </div>
 
+<div id="brModal" class="modal-ov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;align-items:center;justify-content:center">
+  <div class="modal-inner" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;width:100%;max-width:560px;margin:16px;max-height:88vh;display:flex;flex-direction:column">
+    <div style="font-size:15px;font-weight:700;margin-bottom:4px">Your bankroll</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Where your betting money is right now</div>
+    <div class="br-body" id="br-body"></div>
+    <div style="display:flex;gap:9px;margin-top:12px"><button class="btn-s" id="br-close" style="flex:1">Close</button></div>
+  </div>
+</div>
+
 <!-- ══ DETAILS: wagered, freebets, a day / month / range ══ -->
 <div id="rtModal" class="modal-ov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;align-items:center;justify-content:center">
   <div class="modal-inner" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;width:100%;max-width:780px;margin:16px;max-height:88vh;display:flex;flex-direction:column">
@@ -4612,6 +4660,48 @@ function bankrollSummary(){
   const costs=visibleCasas().filter(c=>!isBank(c)).reduce((a,c)=>a+costCharges(c).reduce((s,x)=>s-x.profit,0),0);
   return {bankroll,inTransit,putIn,drawn,expenses,costs,profit:bankroll+inTransit+drawn-putIn-costs};
 }
+// ── Bankroll: all the betting money you have right now, house by house (same total as bankrollSummary)
+function bankrollParts(){
+  const ledger=bookmakerLedger(),rows=[];let free=0,play=0,bank=0,credits=0;
+  visibleCasas().forEach(c=>{const m=casaMoney(c,ledger),b=isBank(c);let tr=0;
+    (c.history||[]).forEach(h=>{if(h.type==='wd'&&h.amount>0&&moveKind(c,h)==='out-to-bank'&&!h.transferDone)tr+=h.amount;});
+    if(b)bank+=m.balance;else{free+=m.balance;play+=m.inPlay;}
+    const cr=b?0:casaCredit(c);credits+=cr;
+    rows.push({c,bank:b,bal:m.balance,play:m.inPlay,transit:cents(tr),credit:cr,total:cents(m.balance+m.inPlay)});});
+  const s=bankrollSummary();
+  return {total:cents(s.bankroll+s.inTransit),free:cents(free),play:cents(play),bank:cents(bank),transit:cents(s.inTransit),credits:cents(credits),rows:rows.sort((a,b)=>b.total-a.total)};
+}
+const BR_SEG=[['free','Free in bookmakers','#9BE2B3','ready to bet'],['play','In pending bets','#F4C53D','comes back when they settle'],['bank','In the bank','#8FB8FF','bank accounts in Bookmakers'],['transit','On its way to the bank','#C9B8FF','withdrawals not received yet']];
+function brHeroHtml(){
+  const p=bankrollParts(),pos=BR_SEG.filter(([k])=>p[k]>0),sum=pos.reduce((a,[k])=>a+p[k],0)||1;
+  const leg=BR_SEG.filter(([k])=>k==='free'||k==='play'||Math.abs(p[k])>=0.01);
+  return `<div class="total-hero br-hero" data-br-open role="button" tabindex="0" title="Tap: your bankroll, bookmaker by bookmaker">
+    <div class="br-top"><div><div class="th-label">Bankroll</div><div class="th-val br-val">${fmt(p.total)} €</div>
+      <div class="th-real">All your betting money now: bookmakers${p.bank||bankAccounts().length?' + bank':''}, pending bets included</div></div>
+      <span class="br-more">By bookmaker ›</span></div>
+    <div class="br-bar">${pos.map(([k,,c])=>`<i style="width:${(p[k]/sum*100).toFixed(2)}%;background:${c}"></i>`).join('')}</div>
+    <div class="br-leg">${leg.map(([k,l,c])=>`<span style="--c:${c}"><i class="pc-dot"></i>${l}<b class="${p[k]<0?'neg':''}">${fmt(p[k])} €</b></span>`).join('')}</div>
+    <div class="br-more br-more-m">See it bookmaker by bookmaker ›</div>
+    ${p.credits>0?`<div class="br-cred">+ ${fmt(p.credits)} € in bet credits, not counted (they aren't money until you win with them)</div>`:''}
+  </div>`;
+}
+function openBrModal(){
+  const p=bankrollParts(),mx=Math.max(...p.rows.map(r=>Math.abs(r.total)+r.transit),1);
+  const nz=p.rows.filter(r=>Math.abs(r.total)>=0.01||r.transit>=0.01),zero=p.rows.length-nz.length;
+  const row=r=>`<div class="br-r"><div class="br-rl"><b>${esc(r.c.name)}${r.bank?' <em class="br-tag">Bank</em>':''}</b><small>${r.bank?'in the account':`${fmt(r.bal)} € free${r.play?` · ${fmt(r.play)} € in bets`:''}`}${r.transit?` · ${fmt(r.transit)} € on its way to the bank`:''}${r.credit?` · ${fmt(r.credit)} € credits (not counted)`:''}</small>
+    <span class="br-rbar">${r.bal>0?`<i style="width:${(r.bal/mx*100).toFixed(1)}%;background:${r.bank?'#5B8DEF':'var(--green)'}"></i>`:''}${r.play>0?`<i style="width:${(r.play/mx*100).toFixed(1)}%;background:var(--yellow)"></i>`:''}</span></div>
+    <b class="br-rv ${r.total<0?'neg':''}">${fmt(r.total)} €</b></div>`;
+  document.getElementById('br-body').innerHTML=`<div class="brx-sum">${BR_SEG.filter(([k])=>k==='free'||k==='play'||Math.abs(p[k])>=0.01).map(([k,l,c,h])=>`<div style="--c:${c}"><small><i class="pc-dot"></i>${l}</small><b>${fmt(p[k])} €</b><em>${h}</em></div>`).join('')}</div>
+    <div class="br-list">${nz.map(row).join('')||'<div class="bk-hist-empty">No money in any bookmaker yet.</div>'}${zero?`<div class="br-zero">${zero} more with 0 €</div>`:''}</div>
+    <div class="brx-tot"><span>Bankroll</span><b>${fmt(p.total)} €</b></div>
+    <div class="brx-note">Bankroll is the money you have now. Total Profit is what you have earned: putting money in or taking it out for yourself changes the bankroll, never the profit. Hidden bookmakers don't count.</div>`;
+  document.getElementById('brModal').style.display='flex';
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest&&e.target.closest('[data-br-open]')){openBrModal();return;}
+  if(e.target.id==='br-close'||e.target.id==='brModal')document.getElementById('brModal').style.display='none';
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-br-open]')){e.preventDefault();openBrModal();}});
 function costEntries(){const out=[];visibleCasas().forEach(c=>out.push(...costCharges(c)));return out;}
 function activeCosts(c){const ym=todayLocalISO().slice(0,7);return (c.costs||[]).filter(k=>!k.until||k.until>=ym);}
 function adjEntries(){
@@ -6305,7 +6395,7 @@ function bankrollCardHtml(all){
   const t=trackInfo();const today=todayLocalISO();
   const sg=v=>(v>=0?'+':'')+fmt(v)+' €';
   if(!t)return `<div class="br-card" id="brCard">
-      <div class="br-head"><b>Count your whole bankroll</b><span>Total Profit already comes from your bookmakers' real money (Hacienda − costs). Pick a day and, from then on, each Set balance and bank expense also goes into its own month, instead of only into "Not in bets".</span></div>
+      <div class="br-head"><b>Track how your bankroll grows</b><span>Your bankroll today is at the top of Overview. Pick a start day to see, step by step, how much it has grown since then. From that day, each Set balance and bank expense also goes into its own month, instead of only into "Not in bets". Total Profit doesn't change.</span></div>
       <div class="br-start"><div><label class="fl">Start counting from</label><input type="date" id="brFrom" value="${today}" max="${today}"></div><button class="btn-reg" id="brStart">Start</button></div>
       <div class="br-foot"><button class="link-btn" id="brBackup">Download a full backup (JSON)</button><button class="link-btn" id="brRestore" title="Brings back the bets that are in a backup file but not in the app. Nothing else changes.">Bring back bets from a backup</button></div>
     </div>`;
@@ -6544,6 +6634,7 @@ function renderProfit(){
       ${ptBar}
     </div>`;
   wireMonthChart();
+  {const bh=document.getElementById('brHero');if(bh)bh.innerHTML=brHeroHtml();}
 
   {const bb=document.getElementById('bankrollBox');if(bb)bb.innerHTML=bankrollCardHtml(all);else document.getElementById('totalHero').insertAdjacentHTML('beforeend',bankrollCardHtml(all));}
   const visibleKeysDesc=[...visibleKeys].reverse();
@@ -8788,7 +8879,9 @@ function renderCasas(filter=''){
   const ledger=bookmakerLedger(),act=bookmakerActivity();
   const idleList=vCasas.filter(c=>!isBank(c)).filter(c=>{const a=act.get(bkKey(c.name||''));return a&&a.last&&daysAgo(a.last)>IDLE_DAYS;});
   const totBal=vCasas.reduce((a,c)=>a+casaMoney(c,ledger).balance,0), totPlay=vCasas.reduce((a,c)=>a+casaMoney(c,ledger).inPlay,0);
+  const brT=bankrollParts().total;
   document.getElementById('casasStats').innerHTML=`
+    <div class="sc sc-br sc-p" data-br-open role="button" tabindex="0" title="Tap: your bankroll bookmaker by bookmaker. Every bookmaker and bank account (all profiles, Unused too), money in pending bets included"><div class="sl2">Bankroll</div><div class="sv2 ${brT<0?'neg':''}">${fmt(brT)} €<small class="sc-names">all your money</small></div></div>
     <div class="sc"><div class="sl2">Balance available</div><div class="sv2 ${totBal>=0?'pos':'neg'}">${fmt(totBal)} €</div></div>
     <div class="sc"><div class="sl2">In pending bets</div><div class="sv2 ${totPlay>0?'yel':''}">${fmt(totPlay)} €</div></div>
     ${(()=>{const f=vCasas.filter(c=>!isBank(c)).map(c=>casaCashFlow(c)),inn=f.reduce((a,x)=>a+x.in,0),out=f.reduce((a,x)=>a+x.out,0);
@@ -13514,7 +13607,7 @@ document.getElementById('betsTabs').addEventListener('click',e=>{const b=e.targe
 const pgMeta={
   calc:{title:'New bet',sub:'Surebets, middles, normal bets and freebets — any of them can be a combi'},
   bets:{title:'My bets',sub:'Every bet you have registered, by type and by category'},
-  profit:{title:'Profit',sub:'Your results, stats, bankroll and costs'},
+  profit:{title:'Profit',sub:'Your bankroll, results, stats and costs'},
   pendientes:{title:'Pending',sub:'Bets waiting for a result'},
   casas:{title:'Bookmakers',sub:'Registered bookmakers and the money in each one'},
   notas:{title:'Notes',sub:'Your notes organized into folders'},
@@ -13545,6 +13638,7 @@ function mergeProfitPages(){
   const pp=document.getElementById('page-profit'),pf=document.getElementById('page-perfil');if(!pp||!pf||pp.dataset.merged)return;pp.dataset.merged=1;
   const hero=document.getElementById('totalHero'),months=document.getElementById('monthList');
   hero.dataset.ptab='overview';months.dataset.ptab='overview';
+  const brh=document.createElement('div');brh.id='brHero';brh.dataset.ptab='overview';pp.insertBefore(brh,hero);
   const bk=document.createElement('div');bk.id='bankrollBox';bk.dataset.ptab='money';pp.insertBefore(bk,document.getElementById('swCard'));
   document.getElementById('swCard').dataset.ptab='money';
   document.getElementById('profitRangeCard').dataset.ptab='money';
